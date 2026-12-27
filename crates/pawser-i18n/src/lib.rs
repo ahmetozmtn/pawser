@@ -101,7 +101,16 @@ mod tests {
             let localizer = Localizer::with_system_locale(code, "");
             let text = localizer.message("status-running", Some(&args));
             assert!(text.contains("Mochi") && text.contains(phrase));
-            for key in ["status-paused", "status-unavailable"] {
+            for key in [
+                "status-paused",
+                "status-unavailable",
+                "daemon-session",
+                "daemon-gnome",
+                "daemon-x11",
+                "daemon-kwin",
+                "daemon-connected",
+                "daemon-lost",
+            ] {
                 assert_ne!(localizer.message(key, None), key);
             }
         }

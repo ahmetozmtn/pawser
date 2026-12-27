@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/pawser-animation", "crates/pawser-core", "crates/pawser-i18n", "crates/pawser-renderer"]
+members = ["crates/pawser-animation", "crates/pawser-core", "crates/pawser-i18n", "crates/pawser-renderer", "crates/pawser-daemon"]
 resolver = "3"
 
 [workspace.package]

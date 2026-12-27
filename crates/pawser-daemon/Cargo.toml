@@ -1,0 +1,15 @@
+[package]
+name = "pawser-daemon"
+version = "0.1.0"
+edition = "2024"
+license.workspace = true
+publish = false
+
+[dependencies]
+pawser-core = { path = "../pawser-core" }
+pawser-animation = { path = "../pawser-animation" }
+pawser-i18n = { path = "../pawser-i18n" }
+dbus = "0.9"
+rustix = { version = "1", features = ["net"] }
+signal-hook = "0.4"
+tempfile = "3"

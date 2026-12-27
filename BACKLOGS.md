@@ -6,8 +6,8 @@
 |---|---|
 | Aktif aşama | M1 — KDE Wayland üzerinde çalışan Mochi |
 | Mevcut görev | Aktif görev yok. |
-| Son tamamlanan | PW-003 — Hareket motoru ve yerel çizim denemesi. |
-| Sonraki görev | PW-004 — Oturum keşfi, arka plan süreci ve KWin konum bağlantısı. Başlamak için kullanıcı onayı bekleniyor. |
+| Son tamamlanan | PW-004 — Oturum keşfi, arka plan süreci ve KWin konum bağlantısı. |
+| Sonraki görev | PW-005 — KDE Wayland üzerinde giriş almayan çizim yüzeyi. Başlamak için kullanıcı onayı bekleniyor. |
 | Engeller | Bilinen engel yok. |
 | Son güncelleme | 2026-12-27 |
 
@@ -27,7 +27,7 @@ Hedef, fiziksel çift ekranda takip, uyku ve güvenli duraklatma. Temel takip i�
 | PW-001 | P0 | — | Mevcut Cargo çalışma alanına taşınabilir davranış çekirdeğini ekle. Sahte saat ve sentetik olaylarla ilk test grafik oturumu olmadan geçer. Çalıştırma komutları README'ye eklenir. | PR-03 · T01 | Bitti |
 | PW-002 | P0 | — | Mochi'nin ilk saydam kareleri ve klip tanımı. M1 pozları üç boyutta tanınır, bozuk kare bildirimi anlaşılır. | PR-03 · T02 | Bitti |
 | PW-003 | P0 | PW-001, PW-002 | Hareket motoru ve yerel çizim denemesi. Yürüme, koşma, uyku ve uyanma aynı olay dizisinde tekrarlanır. | PR-03 · T01, T02 | Bitti |
-| PW-004 | P0 | PW-001 | Oturum keşfi, arka plan süreci ve KWin konum bağlantısı. XWayland yanlış seçilmez, bağlantı kaybı ile hareketsizlik ayrılır. | PR-01, PR-08 · T03, T08 | Bekliyor |
+| PW-004 | P0 | PW-001 | Oturum keşfi, arka plan süreci ve KWin konum bağlantısı. XWayland yanlış seçilmez, bağlantı kaybı ile hareketsizlik ayrılır. | PR-01, PR-08 · T03, T08 | Bitti |
 | PW-005 | P0 | PW-003, PW-004 | KDE Wayland yüzeyi. Mochi yerel uygulamalar üzerinde görünür, odak ve fare olayları alttaki uygulamada kalır. | PR-02 · T04 | Bekliyor |
 | PW-006 | P0 | PW-005 | Çıkış başına ölçek ve yerleşim. Monitör geçişi, ekran çıkarma ve kenarda yön değiştirme iz bırakmaz. | PR-04 · T05 | Bekliyor |
 | PW-007 | P0 | PW-005 | Komut satırından durum, duraklatma, devam ve çıkış. Kilit açılması kullanıcı kararını korur. İlk CPU ve bellek ölçümleri kaydedilir. | PR-05, PR-08 · T06, T08, T10 | Bekliyor |
@@ -71,3 +71,4 @@ P1 işleri teslim edilmediyse ilgili işlevi yayın kapsamından ve kullanıcıy
 - **PW-001 · 2026-12-27** — [Taşınabilir davranış çekirdeği](crates/pawser-core/src/lib.rs). Linux üzerinde Rust 1.99.1 ile grafik oturumu olmadan 13 çekirdek testi ve 3 dil testi geçti. Biçim ve Clippy kontrolleri geçti. T01 kapsamında [sentetik olay testleri](crates/pawser-core/tests/replay.rs) hareket eşiklerini, uyku ve uyanma geçişlerini ve konum kaynağının kaybını doğruladı. Animasyon kareleri ve masaüstünde çizim bu adımda sınanmadı.
 - **PW-002 · 2026-12-27** — [Mochi paketi](assets/pets/mochi/README.md). T02 için iki yönde 62 PNG, 32/48/64 pikselde açık, koyu ve desenli zeminlerde incelendi. Pozlar ayırt edildi, kenarda hale veya döngü sınırında belirgin sıçrama görülmedi. WebP önizlemelerinde beş döngü iki tur, uyanma bir kez kare kare kontrol edildi. Geçici kopyadaki eksik ve bozuk koşu karesi Türkçe ve İngilizce dosya adıyla bildirildi. Linux üzerinde 19 Rust ve 9 React testi, biçim, Clippy ve TypeScript kontrolleri geçti. Masaüstü çizimi ve fiziksel ekran ölçeklemesi sınanmadı.
 - **PW-003 · 2026-12-27** — [Hareket ve çizim testleri](crates/pawser-renderer/tests/replay.rs). T01 ve T02'nin M1 kapsamındaki sentetik olay dizisinde iki oynatmanın pozları, kareleri ve pikselleri 32, 48 ve 64 pikselde eşleşti. Kaynak kesilince katman temizlendi. Linux'ta grafik oturumu olmadan [tiny-skia denemesi](crates/pawser-renderer/examples/replay.rs) iki kez aynı 224 karelik, 8 saniyelik APNG dosyasını üretti. İlk ve son kare eşleşti. 22 Rust testi, biçim ve Clippy kontrolleri geçti. Gerçek işaretçi, masaüstü yüzeyi ve ekran kenarları sınanmadı.
+- **PW-004 · 2026-12-27** — [İzole KWin testi](tools/test-kwin.sh). KWin 6.8.1 sanal çıkışında doğrudan ve başlatıcıyla bağlantı, geçersiz soket, ikinci süreç, hareketsizlik, betik kaybı ve temiz kapanış denendi. T03 için X11, GNOME, destek dışı masaüstü ve çelişkili oturum ipuçları sentetik değişkenlerle sınandı. T08 için dış ağ olmadan normal kullanıcıyla ayrı bir sanal oturumda başlangıç konumu ve üç sentetik hareket doğrudan süreç adresine ulaştı. Süreç çıktısında koordinat görülmedi. 23 Rust ve 9 React testi, biçim, Clippy ve TypeScript kontrolleri geçti. Fiziksel masaüstü, kilit ekranı, gerçek X11 ve GNOME oturumları sınanmadı.

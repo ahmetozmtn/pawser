@@ -48,6 +48,14 @@ Dil seçicisi denetimli bir React bileşenidir. PW-014 kapsamında ayarlar katma
 
 Oturum değişkenleri ilk ipucudur. Gerçek bağlantıyı ve gereken yetenekleri doğrula. Hem `DISPLAY` hem `WAYLAND_DISPLAY` varsa sırf X11 bağlantısı açıldığı için X11'i seçme. Desteklenmeyen masaüstlerinde otomatik olarak en yakın adaptörü deneme.
 
+### KDE Wayland konum kaynağı
+
+[Oturum seçimi](../crates/pawser-daemon/src/session.rs) masaüstü ve oturum ipuçlarını birlikte değerlendirir. [KWin bağlantısı](../crates/pawser-daemon/src/kwin.rs) Wayland soketinin karşı ucunu KWin'in D-Bus sahibiyle karşılaştırır. Plasma soketi üst süreçten devraldıysa Linux üzerinde başlatıcının çalıştırılabilir dosyası ve doğrudan ebeveyn ilişkisi denetlenir. Doğrulama yapılamazsa bağlantı açılmaz.
+
+Konum denemesi Rust `dbus` kitaplığını kullanır. ADR-004'teki denetim kanalı henüz uygulanmadı. Oturumda yalnızca bir süreç `org.pawser.Daemon` adını alır. [Geçici betik](../crates/pawser-daemon/src/pointer.js) doğrudan bu sürecin benzersiz D-Bus adresine eşzamansız çağrı yapar. Alıcı yalnızca doğruladığı KWin bağlantısından gelen konumları kabul eder. Çağrı yanıtı beklenirken gelen hareketler için tek bir bekleme bayrağı tutulur. Yanıt gelince en son konum okunur. Bu yöntem ara hareketleri atlayabilir. Mesafeye ve hızlı yön değişimlerine dayalı tepkiler ayrıca sınanmalıdır.
+
+İlk konum gelmeden bağlantı hazır sayılmaz. Betik saniyede bir konumsuz canlılık çağrısı yapar. Bu çağrı çekirdekte hareket üretmez. Dört saniye boyunca kaynaktan haber alınmazsa süreç `SourceLost` ile pozu temizler ve çıkar. Betik yeniden bağlanmak için yeni süreçle yüklenir. Otomatik yeniden bağlanma, ekran kilidi ve çizim bu denemeye dahil değildir.
+
 ### Olay akışı ve hata yönetimi
 
 - Kontrol kanalı durum sorgulama, tercih güncelleme, duraklatma, devam ve çıkışı kapsar. Linux taşıma yöntemi çekirdeğin dışında kalır. Gerçek konumlar genel D-Bus sinyali olarak yayımlanmaz.

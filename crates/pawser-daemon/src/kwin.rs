@@ -1,0 +1,132 @@
+use dbus::{
+    MessageType,
+    blocking::{Connection, stdintf::org_freedesktop_dbus::RequestNameReply},
+    channel::Sender,
+};
+use pawser_core::LogicalPoint;
+use std::{env, io::Write, os::unix::net::UnixStream, path::PathBuf, time::Duration};
+
+const TIMEOUT: Duration = Duration::from_secs(2);
+const SCRIPT: &str = "org.pawser.pointer";
+const SCRIPTING: &str = "org.kde.kwin.Scripting";
+type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
+
+pub struct Source {
+    bus: Connection,
+    owner: String,
+}
+
+pub enum Event {
+    Position(LogicalPoint),
+    Alive,
+    Timeout,
+}
+
+// Plasma can pass a listening socket from kwin_wayland_wrapper to its child.
+// Only accept that specific executable when it is the D-Bus owner's parent.
+fn matches_compositor(peer: u32, owner: u32) -> bool {
+    if peer == owner {
+        return true;
+    }
+    let Ok(exe) = std::fs::read_link(format!("/proc/{peer}/exe")) else {
+        return false;
+    };
+    if !exe.ends_with("kwin_wayland_wrapper") {
+        return false;
+    }
+    std::fs::read_to_string(format!("/proc/{owner}/status")).is_ok_and(|status| {
+        status
+            .lines()
+            .find_map(|line| line.strip_prefix("PPid:"))
+            .and_then(|value| value.trim().parse::<u32>().ok())
+            == Some(peer)
+    })
+}
+
+impl Source {
+    pub fn connect() -> Result<Self> {
+        let bus = Connection::new_session()?;
+        let dbus = bus.with_proxy("org.freedesktop.DBus", "/org/freedesktop/DBus", TIMEOUT);
+        let (owner,): (String,) =
+            dbus.method_call("org.freedesktop.DBus", "GetNameOwner", ("org.kde.KWin",))?;
+        let (pid,): (u32,) = dbus.method_call(
+            "org.freedesktop.DBus",
+            "GetConnectionUnixProcessID",
+            (&owner,),
+        )?;
+        let runtime = PathBuf::from(env::var_os("XDG_RUNTIME_DIR").ok_or("runtime")?);
+        let socket = runtime.join(env::var_os("WAYLAND_DISPLAY").ok_or("display")?);
+        if env::var_os("WAYLAND_SOCKET").is_some() || !runtime.is_absolute() {
+            return Err("invalid display".into());
+        }
+        let peer = rustix::net::sockopt::socket_peercred(UnixStream::connect(socket)?)?;
+        if !matches_compositor(peer.pid.as_raw_pid() as u32, pid) {
+            return Err("session mismatch".into());
+        }
+        if bus.request_name("org.pawser.Daemon", false, false, true)?
+            != RequestNameReply::PrimaryOwner
+        {
+            return Err("already running".into());
+        }
+        let mut file = tempfile::NamedTempFile::new_in(runtime)?;
+        file.write_all(
+            include_str!("pointer.js")
+                .replace("@DESTINATION@", &bus.unique_name())
+                .as_bytes(),
+        )?;
+        let path = file.path().to_str().ok_or("script path")?;
+        let scripting = bus.with_proxy(owner.as_str(), "/Scripting", TIMEOUT);
+        // The singleton name is ours. Remove a leftover instance after an unclean exit.
+        let (loaded,): (bool,) = scripting.method_call(SCRIPTING, "isScriptLoaded", (SCRIPT,))?;
+        if loaded {
+            let _: (bool,) = scripting.method_call(SCRIPTING, "unloadScript", (SCRIPT,))?;
+        }
+        let (id,): (i32,) = scripting.method_call(SCRIPTING, "loadScript", (path, SCRIPT))?;
+        if id < 0 {
+            return Err("script rejected".into());
+        }
+        let source = Self { bus, owner };
+        let script = source.bus.with_proxy(
+            source.owner.as_str(),
+            format!("/Scripting/Script{id}"),
+            TIMEOUT,
+        );
+        let _: () = script.method_call("org.kde.kwin.Script", "run", ())?;
+        Ok(source)
+    }
+
+    pub fn receive(&self, wait: Duration) -> Result<Event> {
+        let Some(msg) = self.bus.channel().blocking_pop_message(wait)? else {
+            return Ok(Event::Timeout);
+        };
+        if msg.msg_type() != MessageType::MethodCall
+            || msg.sender().as_deref() != Some(self.owner.as_str())
+            || msg.path().as_deref() != Some("/Pawser")
+            || msg.interface().as_deref() != Some("org.pawser.Input")
+        {
+            return Ok(Event::Timeout);
+        }
+        let event = match msg.member().as_deref() {
+            Some("Position") => {
+                let (x, y) = msg.read2::<i32, i32>()?;
+                Event::Position(LogicalPoint::new(x.into(), y.into()))
+            }
+            Some("Alive") => Event::Alive,
+            _ => return Ok(Event::Timeout),
+        };
+        self.bus
+            .send(msg.method_return().append1(true))
+            .map_err(|_| "reply")?;
+        self.bus.channel().flush();
+        Ok(event)
+    }
+}
+
+impl Drop for Source {
+    fn drop(&mut self) {
+        let proxy = self
+            .bus
+            .with_proxy(self.owner.as_str(), "/Scripting", TIMEOUT);
+        let _: dbus::Result<(bool,)> = proxy.method_call(SCRIPTING, "unloadScript", (SCRIPT,));
+    }
+}
