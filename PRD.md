@@ -59,8 +59,8 @@ Sallama tepkisi konum geçmişinden hesaplanır. Azaltılmış hareket açıkken
 
 ## Açık kaynak dağıtımı
 
-Pawser açık kaynak olarak yayımlanacak. Her sürümün kaynak kodu, lisans metni ve kaynak koddan derleme adımları birlikte erişilebilir olacak. Karakter görsellerinin ve seslerin kaynağı ile kullanım koşulları ayrıca belgelenecek.
+Pawser'ın kaynak kodu [MIT Lisansı](LICENSE) ile yayımlanır. Her sürümün kaynak kodu, lisans metni ve kaynak koddan derleme adımları birlikte erişilebilir olacak. Karakter görsellerinin ve seslerin kaynağı ile kullanım koşulları ayrıca belgelenecek.
 
 ## Henüz kararlaştırılmayanlar
 
-Hangi açık kaynak lisansının kullanılacağı, görsel ve seslerin paylaşım koşulları, minimum Plasma ve GNOME Shell sürümleri ile ilk dağıtım paketleri henüz belirlenmedi. Paket kararı kurulum denemelerine, destek listesi gerçek oturum testlerine dayanacak.
+Görsel ve seslerin paylaşım koşulları, minimum Plasma ve GNOME Shell sürümleri ile ilk dağıtım paketleri henüz belirlenmedi. Paket kararı kurulum denemelerine, destek listesi gerçek oturum testlerine dayanacak.

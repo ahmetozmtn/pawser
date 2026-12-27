@@ -27,9 +27,9 @@ npm --prefix apps/settings test
 
 Yeni bir dil eklemek için [çeviri rehberine](locales/README.md) bak.
 
-## Açık kaynak
+## Lisans
 
-Pawser'ın kaynak kodunu açık kaynak lisansıyla yayımlayacağız. Lisans henüz seçilmedi. Karakter çizimlerinin ve seslerin hangi koşullarda paylaşılacağını ayrıca belirteceğiz.
+Pawser'ın kaynak kodu [MIT Lisansı](LICENSE) ile sunulur. Karakter çizimlerinin ve seslerin kullanım koşulları ayrıca belirlenecek.
 
 ## İlk hedef
 

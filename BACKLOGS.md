@@ -6,7 +6,7 @@
 |---|---|
 | Aktif aşama | M1 — KDE Wayland üzerinde çalışan Mochi |
 | Mevcut görev | PW-001 — Taşınabilir davranış çekirdeği ve ilk testi · Bekliyor |
-| Son tamamlanan | PW-019 — Türkçe ve İngilizce mesajlar ile bağımsız React dil seçicisi doğrulandı. |
+| Son tamamlanan | [MIT Lisansı](LICENSE) eklendi ve Rust ile npm paketlerinde belirtildi. |
 | Sonraki görev | PW-002 — Mochi'nin ilk saydam kareleri ve klip tanımı. PW-001'den bağımsız başlayabilir. |
 | Engeller | Bilinen engel yok. |
 | Son güncelleme | 2026-12-27 |

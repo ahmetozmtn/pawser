@@ -1,5 +1,6 @@
 {
   "name": "@pawser/settings",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "scripts": {
