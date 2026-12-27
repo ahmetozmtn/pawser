@@ -4,7 +4,19 @@ Pawser, masaüstünde fare işaretçisinin yanında dolaşan küçük bir hayvan
 
 ![Mochi yürürken, pati atarken ve uyurken. Alt sırada Luna, Biscuit ve Mallow.](docs/concepts/pawser-pets-v1.png)
 
-**Proje aşaması** — Taşınabilir davranış çekirdeği (`pawser-core`), Türkçe ve İngilizce mesajlar ile React dil seçicisi bağımsız olarak çalışıyor. Mochi'nin altı klibi hazır. Masaüstü uygulaması ve ayarlar penceresi henüz geliştirilmedi.
+**Proje aşaması** — Taşınabilir davranış çekirdeği (`pawser-core`), Türkçe ve İngilizce mesajlar ile React dil seçicisi bağımsız olarak çalışıyor. Mochi'nin altı klibi sentetik işaretçi hareketleriyle yerel olarak oynatılabiliyor. Masaüstü uygulaması ve ayarlar penceresi henüz geliştirilmedi.
+
+## Mochi'nin hareketlerini izleme
+
+Proje kökünde [yerel çizim örneğini](crates/pawser-renderer/examples/replay.rs) çalıştır. Grafik oturumu gerekmez.
+
+```sh
+cargo run --release --locked -p pawser-renderer --example replay
+```
+
+Oluşan `target/mochi-replay.png` dosyasını hareketli PNG (APNG) destekleyen bir görüntüleyicide aç. Sekiz saniyelik döngüde Mochi yürür, hızlanır, durur, dinlenir, uyur ve işaretçi geri dönünce uyanır. Örnek yalnızca sentetik konumlar kullanır. Masaüstünde pencere açmaz, gerçek fareyi izlemez. Dinlenme ve uyku eşikleri örnekte 700 ve 1500 ms'ye kısaltıldı. Çekirdeğin varsayılanları 3 ve 15 saniyedir.
+
+[Çizim testleri](crates/pawser-renderer/tests/replay.rs) için `cargo test --locked -p pawser-renderer` çalıştır.
 
 ## Mochi paketini doğrulama
 

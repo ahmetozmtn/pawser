@@ -1,0 +1,14 @@
+[package]
+name = "pawser-renderer"
+version = "0.1.0"
+edition = "2024"
+license.workspace = true
+publish = false
+
+[dependencies]
+pawser-animation = { path = "../pawser-animation" }
+tiny-skia = { version = "0.12", default-features = false, features = ["std"] }
+
+[dev-dependencies]
+pawser-core = { path = "../pawser-core" }
+png = "0.18"

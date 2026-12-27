@@ -1,4 +1,7 @@
 //! M1 clip definitions. The caller supplies the bytes, independently of storage.
+mod player;
+pub use player::{Player, Pose};
+
 use serde::Deserialize;
 use std::{collections::BTreeMap, io::Cursor, num::NonZeroU32};
 
@@ -33,10 +36,21 @@ pub enum AssetError {
 }
 
 pub fn load_m1(manifest: &[u8], read: impl Fn(&str) -> Option<Vec<u8>>) -> Result<Pet, AssetError> {
+    load_with_pixels(manifest, read, |_, _| {})
+}
+
+/// Forwards decoded straight-alpha RGBA pixels during loading, never during playback.
+/// Discard any staged frames if validation of the full package fails.
+pub fn load_with_pixels(
+    manifest: &[u8],
+    read: impl Fn(&str) -> Option<Vec<u8>>,
+    mut store: impl FnMut(&str, &[u8]),
+) -> Result<Pet, AssetError> {
     let pet: Pet = serde_json::from_slice(manifest).map_err(|_| AssetError::Manifest)?;
     if pet.clips.len() != REQUIRED.len() {
         return Err(AssetError::Manifest);
     }
+    let mut pixels = vec![0; SIZE * SIZE * 4];
     for name in REQUIRED {
         let clip = pet.clips.get(name).ok_or(AssetError::Manifest)?;
         if clip.frames.is_empty()
@@ -55,16 +69,17 @@ pub fn load_m1(manifest: &[u8], read: impl Fn(&str) -> Option<Vec<u8>>) -> Resul
                     return Err(AssetError::Manifest);
                 }
                 let bytes = read(file).ok_or_else(|| AssetError::Missing(file.clone()))?;
-                if !valid_frame(&bytes) {
+                if !valid_frame(&bytes, &mut pixels) {
                     return Err(AssetError::Invalid(file.clone()));
                 }
+                store(file, &pixels);
             }
         }
     }
     Ok(pet)
 }
 
-fn valid_frame(bytes: &[u8]) -> bool {
+fn valid_frame(bytes: &[u8], pixels: &mut [u8]) -> bool {
     let Ok(mut reader) = png::Decoder::new(Cursor::new(bytes)).read_info() else {
         return false;
     };
@@ -76,8 +91,7 @@ fn valid_frame(bytes: &[u8]) -> bool {
     {
         return false;
     }
-    let mut pixels = vec![0; SIZE * SIZE * 4];
-    if reader.next_frame(&mut pixels).is_err() || reader.finish().is_err() {
+    if reader.next_frame(pixels).is_err() || reader.finish().is_err() {
         return false;
     }
     let mut visible = false;
