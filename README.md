@@ -4,7 +4,18 @@ Pawser, masaüstünde fare işaretçisinin yanında dolaşan küçük bir hayvan
 
 ![Mochi yürürken, pati atarken ve uyurken. Alt sırada Luna, Biscuit ve Mallow.](docs/concepts/pawser-pets-v1.png)
 
-**Proje aşaması** — Taşınabilir davranış çekirdeği (`pawser-core`), Türkçe ve İngilizce mesajlar ile React dil seçicisi bağımsız olarak çalışıyor. Masaüstü uygulaması, ayarlar penceresi ve animasyon kareleri henüz geliştirilmedi.
+**Proje aşaması** — Taşınabilir davranış çekirdeği (`pawser-core`), Türkçe ve İngilizce mesajlar ile React dil seçicisi bağımsız olarak çalışıyor. Mochi'nin altı klibi hazır. Masaüstü uygulaması ve ayarlar penceresi henüz geliştirilmedi.
+
+## Mochi paketini doğrulama
+
+[Karakter paketindeki](assets/pets/mochi/README.md) klipleri ve saydam kareleri grafik oturumu olmadan kontrol etmek için proje kökünde çalıştır.
+
+```sh
+cargo run --locked -p pawser-animation --example check_pet
+cargo test --locked -p pawser-animation
+```
+
+Doğrulayıcı başarı durumunda sessizce çıkar. Varsayılan olarak sistem dilini kullanır. Başka bir paket dizini ve dil seçmek için komutun sonuna `-- assets/pets/mochi tr` veya `-- assets/pets/mochi en` ekle.
 
 ## Davranış çekirdeğini test etme
 

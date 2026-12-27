@@ -6,8 +6,8 @@
 |---|---|
 | Aktif aşama | M1 — KDE Wayland üzerinde çalışan Mochi |
 | Mevcut görev | Aktif görev yok. |
-| Son tamamlanan | PW-001 — Taşınabilir davranış çekirdeği ve grafik oturumu gerektirmeyen testler. |
-| Sonraki görev | PW-002 — Mochi'nin ilk saydam kareleri ve klip tanımı. Başlamak için kullanıcı onayı bekleniyor. |
+| Son tamamlanan | PW-002 — Mochi için altı klip, saydam kareler ve paket doğrulaması. |
+| Sonraki görev | PW-003 — Hareket motoru ve yerel çizim denemesi. Başlamak için kullanıcı onayı bekleniyor. |
 | Engeller | Bilinen engel yok. |
 | Son güncelleme | 2026-12-27 |
 
@@ -25,7 +25,7 @@ Hedef, fiziksel çift ekranda takip, uyku ve güvenli duraklatma. Temel takip i�
 |---|---|---|---|---|---|
 | PW-019 | P0 | — | Çevrimdışı dil altyapısı. Rust mesajları ve React dil seçicisi Türkçe, İngilizce, sistem dili ve eksik çeviri durumlarını destekler. | PR-10 · T12 | Bitti |
 | PW-001 | P0 | — | Mevcut Cargo çalışma alanına taşınabilir davranış çekirdeğini ekle. Sahte saat ve sentetik olaylarla ilk test grafik oturumu olmadan geçer. Çalıştırma komutları README'ye eklenir. | PR-03 · T01 | Bitti |
-| PW-002 | P0 | — | Mochi'nin ilk saydam kareleri ve klip tanımı. M1 pozları üç boyutta tanınır, bozuk kare bildirimi anlaşılır. | PR-03 · T02 | Bekliyor |
+| PW-002 | P0 | — | Mochi'nin ilk saydam kareleri ve klip tanımı. M1 pozları üç boyutta tanınır, bozuk kare bildirimi anlaşılır. | PR-03 · T02 | Bitti |
 | PW-003 | P0 | PW-001, PW-002 | Hareket motoru ve yerel çizim denemesi. Yürüme, koşma, uyku ve uyanma aynı olay dizisinde tekrarlanır. | PR-03 · T01, T02 | Bekliyor |
 | PW-004 | P0 | PW-001 | Oturum keşfi, arka plan süreci ve KWin konum bağlantısı. XWayland yanlış seçilmez, bağlantı kaybı ile hareketsizlik ayrılır. | PR-01, PR-08 · T03, T08 | Bekliyor |
 | PW-005 | P0 | PW-003, PW-004 | KDE Wayland yüzeyi. Mochi yerel uygulamalar üzerinde görünür, odak ve fare olayları alttaki uygulamada kalır. | PR-02 · T04 | Bekliyor |
@@ -69,3 +69,4 @@ P1 işleri teslim edilmediyse ilgili işlevi yayın kapsamından ve kullanıcıy
 
 - **PW-019 · 2026-12-27** — [Dil altyapısı](locales/README.md). Linux üzerinde Rust 1.99.1 ile üç test, Node.js 26.12.1 ve jsdom ile dokuz test geçti. Rust biçim ve Clippy kontrolleri ile TypeScript tür kontrolü geçti. T12'nin bileşen adımları doğrulandı. Masaüstünde kalıcılık ve süreçler arası eşitleme PW-014 kapsamında.
 - **PW-001 · 2026-12-27** — [Taşınabilir davranış çekirdeği](crates/pawser-core/src/lib.rs). Linux üzerinde Rust 1.99.1 ile grafik oturumu olmadan 13 çekirdek testi ve 3 dil testi geçti. Biçim ve Clippy kontrolleri geçti. T01 kapsamında [sentetik olay testleri](crates/pawser-core/tests/replay.rs) hareket eşiklerini, uyku ve uyanma geçişlerini ve konum kaynağının kaybını doğruladı. Animasyon kareleri ve masaüstünde çizim bu adımda sınanmadı.
+- **PW-002 · 2026-12-27** — [Mochi paketi](assets/pets/mochi/README.md). T02 için iki yönde 62 PNG, 32/48/64 pikselde açık, koyu ve desenli zeminlerde incelendi. Pozlar ayırt edildi, kenarda hale veya döngü sınırında belirgin sıçrama görülmedi. WebP önizlemelerinde beş döngü iki tur, uyanma bir kez kare kare kontrol edildi. Geçici kopyadaki eksik ve bozuk koşu karesi Türkçe ve İngilizce dosya adıyla bildirildi. Linux üzerinde 19 Rust ve 9 React testi, biçim, Clippy ve TypeScript kontrolleri geçti. Masaüstü çizimi ve fiziksel ekran ölçeklemesi sınanmadı.
