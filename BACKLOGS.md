@@ -4,11 +4,11 @@
 
 | Alan | Durum |
 |---|---|
-| Aktif aşama | M2 — Yerel X11 ve etkileşimler (M1 tamamlandı) |
-| Mevcut görev | Aktif görev yok. |
+| Aktif aşama | M2 — Yerel X11 ve etkileşimler (dal: `feat/m2-x11-interactions`) |
+| Mevcut görev | PW-008 — Ortak X11 adaptörü uygulandı; yerel KDE X11 ve GNOME X11 canlı oturum doğrulaması (T03, T04, T05) eksik ortam nedeniyle bekliyor. |
 | Son tamamlanan | PW-007 — Komut satırı denetimi, ekran kilidi davranışı ve ilk kaynak ölçümleri. |
-| Sonraki görev | PW-008 — Ortak X11 adaptörü (yerel KDE X11 ve GNOME X11). Başlamak için kullanıcı onayı bekleniyor. |
-| Engeller | Bilinen engel yok. |
+| Sonraki görev | PW-008 canlı KDE X11/GNOME X11 doğrulaması veya kullanıcı onayıyla PW-009 (pati, tutunma, yuvarlanma ve şaşırma klipleri). |
+| Engeller | Bu CachyOS ortamında `kwin_x11`, `gnome-shell` ve `Xvfb`/`Xephyr` kurulu değil; yerel X11 masaüstü doğrulaması yapılamıyor. |
 | Son güncelleme | 2026-12-27 |
 
 ## İş listesinin kullanımı
@@ -36,7 +36,7 @@ Hedef, fiziksel çift ekranda takip, uyku ve güvenli duraklatma. Temel takip i�
 
 | İş | Öncelik | Önkoşul | Teslim ve kabul ölçütü | İzleme | Durum |
 |---|---|---|---|---|---|
-| PW-008 | P0 | PW-003, PW-004 | Ortak X11 adaptörü. Yerel KDE X11 ve GNOME X11 ayrı ayrı sınanır. Saydamlık veya giriş güvenliği yoksa yüzey kapanır. | PR-01, PR-02, PR-04 · T03, T04, T05 | Bekliyor |
+| PW-008 | P0 | PW-003, PW-004 | Ortak X11 adaptörü. Yerel KDE X11 ve GNOME X11 ayrı ayrı sınanır. Saydamlık veya giriş güvenliği yoksa yüzey kapanır. | PR-01, PR-02, PR-04 · T03, T04, T05 | Sürüyor |
 | PW-009 | P1 | PW-003 | Pati, tutunma, yuvarlanma ve şaşırma klipleri. Sentetik olaylarda kısa basış ve sürükleme ayrılır. Kaynak kaybı tutunmayı bitirir. | PR-06 · T01, T02, T07 | Bekliyor |
 | PW-010 | P1 | PW-008, PW-009 | XI2 düğme ve kaydırma bağlantısı. Fiziksel tekerlek ve touchpad denemelerinde aynı olay çift tepki üretmez. | PR-02, PR-06 · T04, T07 | Bekliyor |
 | PW-011 | P1 | PW-005, PW-009 | İsteğe bağlı KWin C++ eklentisi. Uyumlu sürümde düğme ve eksen olayları çalışır, uyumsuz veya eksik eklentide betikle takip sürer. | PR-06, PR-09 · T03, T07, T11 | Bekliyor |
@@ -75,3 +75,4 @@ P1 işleri teslim edilmediyse ilgili işlevi yayın kapsamından ve kullanıcıy
 - **PW-005 · 2026-12-27** — KWin 6.8.1, tek sanal 800 × 600 çıkış, Qt 6.12.0 Wayland uygulaması. T04 için aynı pencerede Pawser kapalı ve açıkken 100'er sentetik tıklama, her iki durumda 100 basma ve 100 bırakma üretti. Metin seçimi, dosya bırakma hedefi, kaydırma miktarı ve metin alanının klavye odağı aynı kaldı. Ekran görüntülerinde Mochi uygulama üzerinde konum değiştirdi. Tıklamalar boyunca karakter sabit tutulduğunda da sonuç değişmedi. [İzole test](tools/test-kwin.sh) doğrudan ve başlatıcı üzerinden boş giriş bölgesini, kapalı klavye etkileşimini ve kare gönderimini doğruladı. 24 Rust ve 9 React testi, biçim, Clippy ve TypeScript kontrolleri geçti. Fiziksel ekran, çoklu çıkış ve kilit sınanmadı.
 - **PW-006 · 2026-12-27** — T05 için KWin 6.8.1 üzerinde 800 × 600 çözünürlüklü iki sanal çıkış, %100 ve %150 ölçek, 120 mantıksal piksel düşey fark kullanıldı. Sentetik geçişler, köşeler, çıkışın devre dışı bırakılıp yeniden etkinleştirilmesi ve canlı ölçek değişimi sınandı. Ekran görüntülerinde tek karakter görüldü. Beş gidiş gelişte protokol kaydında yüzeyler çakışmadı. [Yerleşim testleri](crates/pawser-animation/src/placement.rs) negatif koordinatları, ekran boşluklarını ve kenarları doğruladı. 26 Rust testi, biçim, Clippy ve üç [sanal KWin denemesi](tools/test-kwin.sh) geçti. Fiziksel ekran ve kablo çıkarma sınanmadı.
 - **PW-007 · 2026-12-27** — [Denetim](crates/pawser-daemon/src/control.rs) ve [ekran kilidi](crates/pawser-daemon/src/lock.rs) modülleri ile [ilk performans ölçümleri](docs/PERFORMANCE.md). T06 için üç [izole KWin 6.8.1 denemesi](tools/test-kwin.sh) (tek çıkış, başlatıcı ve çoklu çıkış) `status`, `pause`, `resume` ve `quit` komutlarını, kilit açılışında elle duraklatmanın korunmasını, kilit servisi kaybolduğunda güvenli kapanışı ve temiz betik/yüzey kaldırımını doğruladı; ayrı sanal oturumda KWin'in kendi `org.freedesktop.ScreenSaver` kilit sinyali sınandı. T08 için dış ağ olmadan normal kullanıcıyla tüm denetim komutları doğrulandı. T10 için üç tekrarlı sanal KWin ölçümünde `pawser-daemon` boşta %0,17, hareketli %2,70 medyan CPU ve 5,78 MiB tepe PSS verdi; 60 Hz harekette KWin ek CPU maliyeti +%3,43 medyan olarak işaretlendi ve yazılım zaman damgalı gönderim gecikmesi p50 0,51 ms / p95 4,01 ms ölçüldü. 29 Rust ve 9 React testi, biçim, Clippy ve TypeScript kontrolleri geçti. Fiziksel ekran yenilemesi, uçtan uca görünür gecikme, gerçek askıdan dönüş ve fiziksel çift monitör sınanmadı.
+- **PW-008 (kısmi · Sürüyor) · 2026-12-27** — [Ortak X11 adaptörü](crates/pawser-daemon/src/x11.rs) ve GNOME/KDE [kilit izleyicisi](crates/pawser-daemon/src/lock.rs) `feat/m2-x11-interactions` dalında uygulandı. 32 bit ARGB görsel seçimi, XShape >= 1.1 doğrulaması, `Xft.dpi` ölçekleme, çoklu monitör/negatif koordinat/tek sayılı genişlik yerleşimi ve premultiplied ARGB32 paketleme birim testleri geçti (toplam 36 Rust ve 9 React testi, `fmt`, `clippy -D warnings`, TypeScript). [İzole XWayland koruma betiği](tools/test-x11-guard.sh) X11 kipinde XWayland'ın hem KDE hem GNOME için EN/TR mesajlarla reddedildiğini ve [izole KWin testi](tools/test-kwin.sh) KDE Wayland gerilemesi olmadığını doğruladı. Kalan eksikler: bu makinede `kwin_x11`, `gnome-shell` ve `Xvfb`/`Xephyr` kurulu olmadığı için yerel KDE X11 ve GNOME X11 oturumlarında canlı T03, T04 ve T05 testleri henüz yapılamadı.

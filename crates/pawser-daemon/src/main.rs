@@ -3,6 +3,7 @@ mod kwin;
 mod lock;
 mod overlay;
 mod session;
+mod x11;
 
 use control::{Command, Lifecycle};
 use kwin::{Event, Source};
@@ -24,10 +25,10 @@ use std::{
 };
 
 fn run(locale: &Localizer) -> Result<(), &'static str> {
-    match session::current() {
-        Session::KdeWayland => (),
+    let session = session::current();
+    match session {
+        Session::KdeWayland | Session::X11 => (),
         Session::GnomeWayland => return Err("daemon-gnome"),
-        Session::X11 => return Err("daemon-x11"),
         Session::Unsupported => return Err("daemon-session"),
     }
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/pets/mochi");
@@ -36,11 +37,14 @@ fn run(locale: &Localizer) -> Result<(), &'static str> {
         |name| fs::read(root.join(name)).ok(),
     )
     .map_err(|_| "pet-manifest-invalid")?;
-    let mut player = Player::new(&pet, Default::default());
     let stop = Arc::new(AtomicBool::new(false));
     for sig in [signal_hook::consts::SIGTERM, signal_hook::consts::SIGINT] {
         signal_hook::flag::register(sig, stop.clone()).map_err(|_| "status-unavailable")?;
     }
+    if session == Session::X11 {
+        return x11::run(locale, &pet, &sprites, &stop);
+    }
+    let mut player = Player::new(&pet, Default::default());
     let (mut source, stream) = Source::connect().map_err(|_| "daemon-kwin")?;
     let mut overlay = overlay::Overlay::new(stream).map_err(|_| "daemon-overlay")?;
     let lock = ScreenLock::watch(source.bus()).map_err(|_| "lock-unavailable")?;

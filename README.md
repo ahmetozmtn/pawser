@@ -4,7 +4,7 @@ Pawser, masaüstünde fare işaretçisinin yanında dolaşan küçük bir hayvan
 
 ![Mochi yürürken, pati atarken ve uyurken. Alt sırada Luna, Biscuit ve Mallow.](docs/concepts/pawser-pets-v1.png)
 
-**Proje aşaması** — M1 (KDE Wayland üzerinde çalışan Mochi) tamamlandı. Taşınabilir davranış çekirdeği (`pawser-core`), Türkçe ve İngilizce mesajlar ile React dil seçicisi bağımsız olarak çalışıyor. Mochi'nin altı klibi sentetik işaretçi hareketleriyle yerel olarak oynatılabiliyor. KDE Wayland'da Mochi, KWin'den aldığı konumu izleyerek farklı ölçekli çıkışlarda uygulamaların üstünde görünebiliyor; komut satırından durum, duraklatma, devam ve çıkış ile ekran kilidi davranışı izole KWin oturumlarında doğrulandı. X11, GNOME ve ayarlar penceresi henüz hazır değil.
+**Proje aşaması** — M1 (KDE Wayland üzerinde çalışan Mochi) tamamlandı ve M2 geliştiriliyor. Taşınabilir davranış çekirdeği (`pawser-core`), Türkçe ve İngilizce mesajlar ile React dil seçicisi bağımsız olarak çalışıyor. Mochi'nin altı klibi sentetik işaretçi hareketleriyle yerel olarak oynatılabiliyor. KDE Wayland'da Mochi, KWin'den aldığı konumu izleyerek farklı ölçekli çıkışlarda uygulamaların üstünde görünebiliyor; komut satırı denetimi ve ekran kilidi izole KWin oturumlarında doğrulandı. Ortak X11 adaptörü eklendi ancak yerel KDE X11 ve GNOME X11 oturumlarında canlı doğrulama henüz yapılmadı. GNOME Wayland ve ayarlar penceresi henüz hazır değil.
 
 ## KDE Wayland'da Mochi'yi çalıştırma
 
@@ -27,7 +27,7 @@ Proje kökünde istediğin komutu çalıştır. Aşağıdaki örnekler varsayıl
 | `target/release/pawser-daemon resume` | Elle duraklatmayı kaldırır. Ekran kilitliyse açılmasını bekler. |
 | `target/release/pawser-daemon quit` | Yüzeyi ve betiği kaldırıp süreci kapatır. İlk terminalde `Ctrl+C` de kullanılabilir. |
 
-Ekran kilitlenince takip durur. Kilit açılınca elle duraklatma korunur. Takip yeniden etkinleştiğinde Mochi yeni konumu bekler. Duraklatma tercihi süreç kapatılana kadar geçerlidir. Kilit durumu doğrulanamazsa, Layer Shell açılamazsa veya KWin bağlantısı kaybolursa süreç çıkar. Bağlantı düzelince yeniden başlat. X11 ve GNOME bağlantıları henüz hazır değil.
+Ekran kilitlenince takip durur. Kilit açılınca elle duraklatma korunur. Takip yeniden etkinleştiğinde Mochi yeni konumu bekler. Duraklatma tercihi süreç kapatılana kadar geçerlidir. Kilit durumu doğrulanamazsa, Layer Shell açılamazsa veya KWin bağlantısı kaybolursa süreç çıkar. Bağlantı düzelince yeniden başlat. Yerel X11 oturumunda aynı ikili ortak `x11rb` adaptörünü seçer; saydamlık (32 bit ARGB ve etkin birleştirici) veya boş XShape giriş bölgesi doğrulanamazsa çizim yapmaz. Yerel KDE X11 ve GNOME X11 oturumları henüz canlı olarak sınanmadı. GNOME Wayland bağlantısı henüz hazır değil.
 
 ### İzole KWin testleri
 
@@ -37,9 +37,10 @@ Ekran kilitlenince takip durur. Kilit açılınca elle duraklatma korunur. Takip
 bash tools/test-kwin.sh
 WRAPPED=1 bash tools/test-kwin.sh
 MULTI=1 bash tools/test-kwin.sh
+bash tools/test-x11-guard.sh
 ```
 
-[Kaynak kullanımı ve gecikme ölçümleri](docs/PERFORMANCE.md) için ayrı bir sanal oturum kullanılır.
+[X11 XWayland koruma betiği](tools/test-x11-guard.sh) izole `kwin_wayland --xwayland` oturumunda X11 adaptörünün XWayland'ı reddettiğini sınar; bu test yerel X11 oturum doğrulaması yerine geçmez. [Kaynak kullanımı ve gecikme ölçümleri](docs/PERFORMANCE.md) için ayrı bir sanal oturum kullanılır.
 
 ## Mochi'nin hareketlerini izleme
 

@@ -60,7 +60,7 @@ Konum ve komut satırı denetimi aynı oturum bağlantısında ayrı D-Bus aray�
 
 [Komut satırı istemcisi](../crates/pawser-daemon/src/control.rs) etkin oturumda `org.pawser.Daemon` hizmetinin `/Pawser` yoluna `org.pawser.Control` arayüzüyle ulaşır. `Status`, `Pause`, `Resume` ve `Quit` yöntemleri argüman almaz. Yanıt yalnızca durum kimliğidir. İstemci bu kimliği kendi dilinde gösterir. Durum sorgusu KWin betiğini başlatmaz.
 
-[Kilit izleyicisi](../crates/pawser-daemon/src/lock.rs) `org.freedesktop.ScreenSaver` hizmetinin sahibini belirler, `/ScreenSaver` üzerindeki `ActiveChanged` sinyaline abone olur ve `GetActive` ile başlangıç durumunu okur. Yalnızca bu sahibin sinyalleri kabul edilir. Hizmet kaybolursa, sahibi değişirse veya durum okunamazsa takip kapanır.
+[Kilit izleyicisi](../crates/pawser-daemon/src/lock.rs) önce `org.freedesktop.ScreenSaver` (`/ScreenSaver`), yoksa GNOME oturumları için `org.gnome.ScreenSaver` (`/org/gnome/ScreenSaver`) hizmetinin sahibini belirler, `ActiveChanged` sinyaline abone olur ve `GetActive` ile başlangıç durumunu okur. Yalnızca bu sahibin sinyalleri kabul edilir. Hizmet kaybolursa, sahibi değişirse veya durum okunamazsa takip kapanır.
 
 Elle duraklatma ile kilit durumu bağımsızdır. İkisinden biri etkinleştiğinde motor konumu unutur, çizim yüzeyi kaldırılır ve KWin betiği boşaltılır. Denetim ve kilit mesajları alınmaya devam eder. İki engel de kalkınca süreç önce kilit durumunu yeniden sorgular. Her yeni konum betiği ayrı bir D-Bus nesne yolu kullanır. Böylece kuyrukta kalmış eski konumlar yeni oturuma taşınmaz.
 
@@ -77,6 +77,14 @@ Ortak motorun seçtiği kare değiştiğinde tiny-skia görseli saydam zemine ç
 Wayland adaptörü XDG Output üzerinden mantıksal konum ve boyutu izler. İşaretçinin bulunduğu ilk uygun çıkışa tek bir Layer Shell yüzeyi bağlar. Çıkış değiştiğinde eski yüzeyi kaldırır ve yenisini aynı animasyon zaman çizelgesinde açar. Çıkış veya yüzey kapanırsa artık o yüzeye çizilmez.
 
 Kesirli ölçek ve Viewporter birlikte sunulduğunda KWin'in bildirdiği ölçek 120 birim üzerinden hesaplanır. %100 için 64 × 64, %150 için 96 × 96 piksellik tampon aynı 64 × 64 mantıksal alana çizilir. Bu protokoller birlikte yoksa çıkışın tam sayı ölçeği kullanılır.
+
+### Yerel X11 adaptörü
+
+[Ortak X11 adaptörü](../crates/pawser-daemon/src/x11.rs) yalnızca `XDG_SESSION_TYPE=x11`, geçerli bir `DISPLAY` ve `WAYLAND_DISPLAY` yokluğunda seçilir. Bağlantı açıldığında `XWAYLAND` uzantısı sorgulanır; uzantı mevcutsa adaptör çalışmayı reddeder.
+
+Çizim penceresi açılmadan önce üç koşul zorunlu tutulur: 32 bit ARGB TrueColor görsel, `XShape >= 1.1` (`SK::INPUT`) desteği ve `XFixes` üzerinden izlenen etkin `_NET_WM_CM_S<ekran>` birleştiricisi. Pencere `override_redirect` olarak oluşturulur, haritalanmadan önce boş giriş bölgesi atanır ve `shape::get_rectangles` yanıtının boş olduğu doğrulanır. Oturum ortasında birleştirici kapanırsa pencere hemen yok edilir.
+
+Konum takibi `XInput2` `RawMotion` (yoksa periyodik `QueryPointer`) ve kök konum sorgusuyla yapılır; işaretçi veya klavye yakalanmaz. Ekran sınırları `XRandR` üzerinden, ölçek `RESOURCE_MANAGER` içindeki `Xft.dpi` değerinden okunur ve ortak [yerleşim hesabına](../crates/pawser-animation/src/placement.rs) bağlanır. Komut satırı denetimi ve ekran kilidi aynı D-Bus sözleşmesini paylaşır.
 
 ### Olay akışı ve hata yönetimi
 
