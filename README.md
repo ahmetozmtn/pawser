@@ -1,0 +1,53 @@
+# Pawser
+
+Pawser, masaüstünde fare işaretçisinin yanında dolaşan küçük bir hayvan arkadaşı. İlk karakter Mochi, fareyi hareket ettirdiğinizde peşinizden koşar, durduğunuzda kıvrılıp uyur. Sistem işaretçisi görünür kalır ve tıklamalar her zamanki gibi alttaki uygulamaya gider.
+
+![Mochi yürürken, pati atarken ve uyurken. Alt sırada Luna, Biscuit ve Mallow.](docs/concepts/pawser-pets-v1.png)
+
+**Proje aşaması** — Türkçe ve İngilizce mesajlar ile React dil seçicisi bağımsız olarak çalışıyor. Masaüstü uygulaması, ayarlar penceresi ve animasyon kareleri henüz geliştirilmedi.
+
+## Dil desteğini deneme
+
+Varsayılan seçim sistem dilidir. Desteklenmeyen bir dilde veya eksik çeviride İngilizce kullanılır. Rust ve Cargo ile proje kökünde örnek bir durum mesajını deneyebilirsin.
+
+```sh
+cargo run --locked -p pawser-i18n --example status
+cargo run --locked -p pawser-i18n --example status -- tr
+cargo run --locked -p pawser-i18n --example status -- en
+```
+
+Rust testleri ile React bileşeninin tür kontrolü ve testleri için aşağıdaki komutları çalıştır. React tarafında Node.js ve npm gerekir.
+
+```sh
+cargo test --workspace --locked
+npm --prefix apps/settings ci --ignore-scripts
+npm --prefix apps/settings run typecheck
+npm --prefix apps/settings test
+```
+
+Yeni bir dil eklemek için [çeviri rehberine](locales/README.md) bak.
+
+## Açık kaynak
+
+Pawser'ın kaynak kodunu açık kaynak lisansıyla yayımlayacağız. Lisans henüz seçilmedi. Karakter çizimlerinin ve seslerin hangi koşullarda paylaşılacağını ayrıca belirteceğiz.
+
+## İlk hedef
+
+KDE Plasma Wayland oturumunda Mochi iki ekran arasında işaretçiyi takip edebilmeli. Kullanıcı metin seçerken, dosya sürüklerken veya sayfayı kaydırırken hiçbir giriş kaybolmamalı. İlk işler [BACKLOGS.md](BACKLOGS.md) içindeki M1 bölümünde.
+
+Linux kapsamı KDE Plasma ve GNOME'un X11 ve Wayland oturumlarıyla sınırlı. Yalnızca sınanan sürümler için destek beyan edilecek. Ortak çekirdeği Windows ve macOS'a taşınabilir tutuyoruz.
+
+## Proje belgeleri
+
+| Aradığım bilgi | Belge |
+|---|---|
+| Kullanıcı deneyimi, kapsam ve başarı ölçütleri | [Ürün gereksinimleri](PRD.md) |
+| Hangi işi hangi sırada yapacağız? | [İş listesi ve kilometre taşları](BACKLOGS.md) |
+| Neden bu teknik yaklaşımı seçtik? | [Mimari karar kayıtları](ADR.md) |
+| Girdi, davranış motoru ve çizim nasıl bağlanacak? | [Mimari](docs/ARCHITECTURE.md) |
+| Karakterler nasıl görünecek ve hareket edecek? | [Karakter tasarım rehberi](docs/DESIGN.md) |
+| Bir özelliği veya oturumu nasıl doğrularız? | [Test ve yayın planı](docs/TESTING.md) |
+| Commit, push, PR ve issue kuralları neler? | [Katkı rehberi](CONTRIBUTING.md) |
+| Projede çalışan ajanlar hangi kuralları izleyecek? | [Çalışma yönergeleri](AGENTS.md) |
+| KWin deneyinde ne gözlendi? | [İlk fizibilite araştırması](docs/fizibilite.md) |
+| Pawser adını başka hangi ürünler kullanıyor? | [İsim ve marka ön araştırması](docs/isim-arastirmasi.md) |

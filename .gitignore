@@ -1,0 +1,39 @@
+# Rust ve Tauri
+target/
+**/src-tauri/gen/schemas/
+*.rs.bk
+
+# React, Vite ve TypeScript
+node_modules/
+dist/
+.vite/
+*.tsbuildinfo
+coverage/
+
+# KWin ve GNOME eklentilerinin derleme çıktıları
+build/
+cmake-build-*/
+CMakeFiles/
+CMakeCache.txt
+compile_commands.json
+gschemas.compiled
+*.shell-extension.zip
+
+# Yerel ayarlar ve imzalama anahtarları
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.key
+*.pem
+*.p12
+*.pfx
+
+# Günlükler, editörler ve işletim sistemi
+*.log
+*.swp
+*~
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

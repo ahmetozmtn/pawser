@@ -1,0 +1,70 @@
+# Pawser iş listesi
+
+## Güncel ilerleme (Current Progress)
+
+| Alan | Durum |
+|---|---|
+| Aktif aşama | M1 — KDE Wayland üzerinde çalışan Mochi |
+| Mevcut görev | PW-001 — Taşınabilir davranış çekirdeği ve ilk testi · Bekliyor |
+| Son tamamlanan | PW-019 — Türkçe ve İngilizce mesajlar ile bağımsız React dil seçicisi doğrulandı. |
+| Sonraki görev | PW-002 — Mochi'nin ilk saydam kareleri ve klip tanımı. PW-001'den bağımsız başlayabilir. |
+| Engeller | Bilinen engel yok. |
+| Son güncelleme | 2026-12-27 |
+
+## İş listesinin kullanımı
+
+M1–M5 teslim sırasını gösterir. **P0** ilgili aşamanın temel işlerini, **P1** ek deneyimi belirtir. Tablo içindeki önkoşullar işlerin teknik bağımlılıklarıdır. Durum için Bekliyor, Sürüyor, Engelli veya Bitti kullan. Biten işin kanıtını aynı dosyanın sonuna ekle.
+
+Her satır [ürün gereksinimlerine](PRD.md) ve [test planına](docs/TESTING.md) bağlıdır. İlk [KWin deneyi](docs/fizibilite.md) araştırma kanıtıdır. Aşağıdaki ürün testleri çalışan Pawser üzerinde tekrarlanacak.
+
+## M1 — KDE Wayland üzerinde çalışan Mochi
+
+Hedef, fiziksel çift ekranda takip, uyku ve güvenli duraklatma. Temel takip için C++ eklentisi veya ayarlar penceresi gerekmemeli.
+
+| İş | Öncelik | Önkoşul | Teslim ve kabul ölçütü | İzleme | Durum |
+|---|---|---|---|---|---|
+| PW-019 | P0 | — | Çevrimdışı dil altyapısı. Rust mesajları ve React dil seçicisi Türkçe, İngilizce, sistem dili ve eksik çeviri durumlarını destekler. | PR-10 · T12 | Bitti |
+| PW-001 | P0 | — | Mevcut Cargo çalışma alanına taşınabilir davranış çekirdeğini ekle. Sahte saat ve sentetik olaylarla ilk test grafik oturumu olmadan geçer. Çalıştırma komutları README'ye eklenir. | PR-03 · T01 | Bekliyor |
+| PW-002 | P0 | — | Mochi'nin ilk saydam kareleri ve klip tanımı. M1 pozları üç boyutta tanınır, bozuk kare bildirimi anlaşılır. | PR-03 · T02 | Bekliyor |
+| PW-003 | P0 | PW-001, PW-002 | Hareket motoru ve yerel çizim denemesi. Yürüme, koşma, uyku ve uyanma aynı olay dizisinde tekrarlanır. | PR-03 · T01, T02 | Bekliyor |
+| PW-004 | P0 | PW-001 | Oturum keşfi, arka plan süreci ve KWin konum bağlantısı. XWayland yanlış seçilmez, bağlantı kaybı ile hareketsizlik ayrılır. | PR-01, PR-08 · T03, T08 | Bekliyor |
+| PW-005 | P0 | PW-003, PW-004 | KDE Wayland yüzeyi. Mochi yerel uygulamalar üzerinde görünür, odak ve fare olayları alttaki uygulamada kalır. | PR-02 · T04 | Bekliyor |
+| PW-006 | P0 | PW-005 | Çıkış başına ölçek ve yerleşim. Monitör geçişi, ekran çıkarma ve kenarda yön değiştirme iz bırakmaz. | PR-04 · T05 | Bekliyor |
+| PW-007 | P0 | PW-005 | Komut satırından durum, duraklatma, devam ve çıkış. Kilit açılması kullanıcı kararını korur. İlk CPU ve bellek ölçümleri kaydedilir. | PR-05, PR-08 · T06, T08, T10 | Bekliyor |
+
+## M2 — Yerel X11 ve etkileşimler
+
+| İş | Öncelik | Önkoşul | Teslim ve kabul ölçütü | İzleme | Durum |
+|---|---|---|---|---|---|
+| PW-008 | P0 | PW-003, PW-004 | Ortak X11 adaptörü. Yerel KDE X11 ve GNOME X11 ayrı ayrı sınanır. Saydamlık veya giriş güvenliği yoksa yüzey kapanır. | PR-01, PR-02, PR-04 · T03, T04, T05 | Bekliyor |
+| PW-009 | P1 | PW-003 | Pati, tutunma, yuvarlanma ve şaşırma klipleri. Sentetik olaylarda kısa basış ve sürükleme ayrılır. Kaynak kaybı tutunmayı bitirir. | PR-06 · T01, T02, T07 | Bekliyor |
+| PW-010 | P1 | PW-008, PW-009 | XI2 düğme ve kaydırma bağlantısı. Fiziksel tekerlek ve touchpad denemelerinde aynı olay çift tepki üretmez. | PR-02, PR-06 · T04, T07 | Bekliyor |
+| PW-011 | P1 | PW-005, PW-009 | İsteğe bağlı KWin C++ eklentisi. Uyumlu sürümde düğme ve eksen olayları çalışır, uyumsuz veya eksik eklentide betikle takip sürer. | PR-06, PR-09 · T03, T07, T11 | Bekliyor |
+
+## M3 — GNOME Wayland
+
+| İş | Öncelik | Önkoşul | Teslim ve kabul ölçütü | İzleme | Durum |
+|---|---|---|---|---|---|
+| PW-012 | P0 | PW-003, PW-004, PW-007 | GJS konum kaynağı ve Clutter çizimi. En az iki hedef Shell sürümünde takip, eklentiyi kapatma, kilit ve geri dönüş sınanır. İletişim gecikmesi kaydedilir. | PR-01, PR-02, PR-04, PR-05 · T03, T04, T05, T06, T10 | Bekliyor |
+| PW-013 | P1 | PW-009, PW-012 | GNOME üzerinde düğme ve kaydırmayı ayrı doğrula. Güvenilir olmayan tepki kapalı kalır, durum sorgusu nedenini bildirir. | PR-02, PR-06, PR-09 · T04, T07, T11 | Bekliyor |
+
+## M4 — Kullanıcı deneyimi ve karakterler
+
+| İş | Öncelik | Önkoşul | Teslim ve kabul ölçütü | İzleme | Durum |
+|---|---|---|---|---|---|
+| PW-014 | P0 | PW-007, PW-019 | Ayarlar ve kalıcı tercihler. Kullanıcı boyutu ve dili değiştirir, hareketi azaltır, duraklatır ve yetenekleri görür. Dil tercihi Rust ile eşitlenir ve yeniden açılışta korunur. Pencere kapanınca arka plan takibi sürer. | PR-05, PR-07, PR-09, PR-10 · T06, T09, T12 | Bekliyor |
+| PW-015 | P1 | PW-009, PW-014 | Luna, Biscuit ve Mallow için paketler. Karakter seçimi kalıcıdır. Geçersiz paket güvenli biçimde reddedilir ve Mochi kullanılabilir kalır. | PR-03, PR-07 · T02, T09 | Bekliyor |
+| PW-016 | P1 | PW-014 | Yerel ses ve sessiz mod. Ses ilk açılışta kapalıdır. Aygıt çıkarma, kilit veya duraklatma sonrasında istenmeyen ses çalmaz. | PR-05, PR-07 · T06, T09 | Bekliyor |
+
+## M5 — Linux yayın adayı
+
+| İş | Öncelik | Önkoşul | Teslim ve kabul ölçütü | İzleme | Durum |
+|---|---|---|---|---|---|
+| PW-017 | P0 | PW-006, PW-008, PW-012, PW-014 | Hedef paketleri ve sürümleri seç. Temiz kurulum, yükseltme, eksik eklenti, kaldırma ve yeniden kurulum sonuçlarını kaydet. | PR-01, PR-09 · T03, T11 | Bekliyor |
+| PW-018 | P0 | PW-017 | Yayın matrisini doldur. Temel testleri, gizlilik ve performans sonuçlarını, açık sorunları ve destek listesini yayımla. Sürümün kaynak kodunu, açık kaynak lisansını, derleme adımlarını ve paket, görsel ve seslerin kullanım koşullarını doğrula. | PR-01–PR-10 · T01–T12 | Bekliyor |
+
+P1 işleri teslim edilmediyse ilgili işlevi yayın kapsamından ve kullanıcıya sunulan seçeneklerden çıkar. PW-018 sırasında desteklenen her isteğe bağlı özellik için aynı paketteki test sonucunu kontrol et. Sınanmayan bir oturumu başarılı sayma.
+
+## Tamamlanma kayıtları
+
+- **PW-019 · 2026-12-27** — [Dil altyapısı](locales/README.md). Linux üzerinde Rust 1.99.1 ile üç test, Node.js 26.12.1 ve jsdom ile dokuz test geçti. Rust biçim ve Clippy kontrolleri ile TypeScript tür kontrolü geçti. T12'nin bileşen adımları doğrulandı. Masaüstünde kalıcılık ve süreçler arası eşitleme PW-014 kapsamında.
