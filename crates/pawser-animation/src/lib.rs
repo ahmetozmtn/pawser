@@ -8,7 +8,10 @@ use serde::Deserialize;
 use std::{collections::BTreeMap, io::Cursor, num::NonZeroU32};
 
 pub const SIZE: usize = 128;
-const REQUIRED: [&str; 6] = ["idle", "walk", "run", "rest", "sleep", "wake"];
+const REQUIRED: [&str; 10] = [
+    "idle", "walk", "run", "rest", "sleep", "wake", "swat", "hold", "roll", "dizzy",
+];
+const ONE_SHOT: [&str; 4] = ["wake", "swat", "roll", "dizzy"];
 
 #[derive(Debug, Deserialize)]
 pub struct Pet {
@@ -56,7 +59,7 @@ pub fn load_with_pixels(
     for name in REQUIRED {
         let clip = pet.clips.get(name).ok_or(AssetError::Manifest)?;
         if clip.frames.is_empty()
-            || clip.looping != (name != "wake")
+            || clip.looping != !ONE_SHOT.contains(&name)
             || clip.anchor.iter().any(|&v| usize::from(v) >= SIZE)
         {
             return Err(AssetError::Manifest);
@@ -124,14 +127,17 @@ mod tests {
     fn mochi_frames_have_transparent_margins_and_a_shared_baseline() {
         let pet = load_m1(MANIFEST, read).unwrap();
         assert!(pet.clips.values().all(|c| c.anchor == [64, 118]));
-        assert_eq!(
-            pet.clips["wake"]
-                .frames
-                .iter()
-                .map(|f| f.duration_ms.get())
-                .sum::<u32>(),
-            250
-        );
+        for (clip, expected_ms) in [("wake", 250), ("swat", 320), ("roll", 480), ("dizzy", 640)] {
+            assert_eq!(
+                pet.clips[clip]
+                    .frames
+                    .iter()
+                    .map(|f| f.duration_ms.get())
+                    .sum::<u32>(),
+                expected_ms,
+                "duration mismatch for {clip}"
+            );
+        }
     }
 
     #[test]
@@ -146,6 +152,14 @@ mod tests {
         assert_eq!(
             load_m1(MANIFEST, |_| Some(bytes.clone())).unwrap_err(),
             AssetError::Invalid(file.into())
+        );
+        // Also verify missing M2 reaction frames report the exact filename.
+        assert_eq!(
+            load_m1(MANIFEST, |name| (name != "swat-1-right.png")
+                .then(|| read(name))
+                .flatten())
+            .unwrap_err(),
+            AssetError::Missing("swat-1-right.png".into())
         );
     }
 

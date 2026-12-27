@@ -4,7 +4,7 @@ Pawser, masaüstünde fare işaretçisinin yanında dolaşan küçük bir hayvan
 
 ![Mochi yürürken, pati atarken ve uyurken. Alt sırada Luna, Biscuit ve Mallow.](docs/concepts/pawser-pets-v1.png)
 
-**Proje aşaması** — M1 (KDE Wayland üzerinde çalışan Mochi) tamamlandı ve M2 geliştiriliyor. Taşınabilir davranış çekirdeği (`pawser-core`), Türkçe ve İngilizce mesajlar ile React dil seçicisi bağımsız olarak çalışıyor. Mochi'nin altı klibi sentetik işaretçi hareketleriyle yerel olarak oynatılabiliyor. KDE Wayland'da Mochi, KWin'den aldığı konumu izleyerek farklı ölçekli çıkışlarda uygulamaların üstünde görünebiliyor; komut satırı denetimi ve ekran kilidi izole KWin oturumlarında doğrulandı. Ortak X11 adaptörü eklendi ancak yerel KDE X11 ve GNOME X11 oturumlarında canlı doğrulama henüz yapılmadı. GNOME Wayland ve ayarlar penceresi henüz hazır değil.
+**Proje aşaması** — M1 (KDE Wayland üzerinde çalışan Mochi) tamamlandı ve M2 `dev` dalında geliştiriliyor. Taşınabilir davranış çekirdeği (`pawser-core`), Türkçe ve İngilizce mesajlar ile React dil seçicisi bağımsız olarak çalışıyor. Mochi'nin on klibi (altı temel + dört etkileşimli: `swat`, `hold`, `roll`, `dizzy`) sentetik olaylarla yerel olarak oynatılabiliyor. KDE Wayland'da Mochi, KWin'den aldığı konumu izleyerek farklı ölçekli çıkışlarda uygulamaların üstünde görünebiliyor; komut satırı denetimi ve ekran kilidi izole KWin oturumlarında doğrulandı. Ortak X11 adaptörü eklendi ancak yerel KDE X11 ve GNOME X11 oturumlarında canlı doğrulama henüz yapılmadı. GNOME Wayland ve ayarlar penceresi henüz hazır değil.
 
 ## KDE Wayland'da Mochi'yi çalıştırma
 

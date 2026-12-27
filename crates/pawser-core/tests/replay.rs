@@ -2,8 +2,8 @@
 
 use core::time::Duration;
 use pawser_core::{
-    BehaviorConfig, BehaviorEngine, BehaviorSnapshot, BehaviorState, CoreEvent, Facing,
-    LogicalPoint, Timestamp,
+    BehaviorConfig, BehaviorEngine, BehaviorSnapshot, BehaviorState, Capabilities, CoreEvent,
+    Facing, LogicalPoint, Timestamp,
 };
 
 fn replay(config: BehaviorConfig, events: &[CoreEvent]) -> Vec<BehaviorSnapshot> {
@@ -24,6 +24,7 @@ fn deterministic_replay_matches_expected_sequence_across_runs() {
         rest_after: Duration::from_millis(3_000),
         sleep_after: Duration::from_millis(10_000),
         wake_duration: Duration::from_millis(250),
+        ..BehaviorConfig::default()
     };
 
     let events = [
@@ -374,4 +375,313 @@ fn next_update_at_schedule_drives_idle_rest_and_sleep_to_completion() {
         ]
     );
     assert_eq!(snapshot.next_update_at, None);
+}
+
+#[test]
+fn short_click_and_drag_separate_strictly_at_drag_distance_boundary() {
+    let config = BehaviorConfig {
+        drag_distance: 8.0,
+        swat_duration: Duration::from_millis(320),
+        ..BehaviorConfig::default()
+    };
+    let mut engine = BehaviorEngine::new(config).expect("valid config");
+    engine.on_pointer_move(Timestamp::from_millis(0), LogicalPoint::new(100.0, 100.0));
+
+    // Short press + sub-threshold move (7.99 px < 8.0) + release -> Swatting (one-shot).
+    assert_eq!(
+        engine
+            .on_button_pressed(Timestamp::from_millis(50), 1)
+            .state,
+        BehaviorState::Idle
+    );
+    assert_eq!(
+        engine
+            .on_pointer_move(Timestamp::from_millis(80), LogicalPoint::new(107.99, 100.0))
+            .state,
+        BehaviorState::Walking
+    );
+    let swatted = engine.on_button_released(Timestamp::from_millis(100), 1);
+    assert_eq!(swatted.state, BehaviorState::Swatting);
+    assert_eq!(swatted.next_update_at, Some(Timestamp::from_millis(420)));
+    assert_eq!(
+        engine.tick(Timestamp::from_millis(419)).state,
+        BehaviorState::Swatting
+    );
+    assert_eq!(
+        engine.tick(Timestamp::from_millis(420)).state,
+        BehaviorState::Idle
+    );
+
+    // Drag crossing exact drag_distance (8.0 px) -> Holding, cancels swat on release.
+    engine.on_pointer_move(Timestamp::from_millis(500), LogicalPoint::new(200.0, 100.0));
+    engine.on_button_pressed(Timestamp::from_millis(520), 1);
+    let held = engine.on_pointer_move(Timestamp::from_millis(560), LogicalPoint::new(208.0, 100.0));
+    assert_eq!(held.state, BehaviorState::Holding);
+    assert_eq!(held.next_update_at, None);
+
+    // Holding does not fall asleep even after sleep_after, and scroll cannot override Holding.
+    assert_eq!(
+        engine.tick(Timestamp::from_millis(25_000)).state,
+        BehaviorState::Holding
+    );
+    assert_eq!(
+        engine
+            .on_scroll(Timestamp::from_millis(25_100), 0.0, 1.0)
+            .state,
+        BehaviorState::Holding
+    );
+
+    // Releasing after Holding returns cleanly without playing Swatting.
+    let released = engine.on_button_released(Timestamp::from_millis(25_200), 1);
+    assert_eq!(released.state, BehaviorState::Idle);
+}
+
+#[test]
+fn source_loss_and_button_source_loss_end_holding_without_leaking_state() {
+    let mut engine = BehaviorEngine::with_defaults();
+    engine.on_pointer_move(Timestamp::from_millis(0), LogicalPoint::new(100.0, 100.0));
+    engine.on_button_pressed(Timestamp::from_millis(10), 1);
+    assert_eq!(
+        engine
+            .on_pointer_move(Timestamp::from_millis(40), LogicalPoint::new(120.0, 100.0))
+            .state,
+        BehaviorState::Holding
+    );
+
+    // Losing only the button source ends Holding and keeps Mochi visible in Idle.
+    let button_lost = engine.on_button_source_lost(Timestamp::from_millis(60));
+    assert_eq!(button_lost.state, BehaviorState::Idle);
+    assert_eq!(button_lost.position, Some(LogicalPoint::new(120.0, 100.0)));
+
+    // Scroll still works independently after button source loss.
+    assert_eq!(
+        engine.on_scroll(Timestamp::from_millis(80), 0.0, 1.0).state,
+        BehaviorState::Rolling
+    );
+
+    // Start holding again, then lose the position source completely -> Hidden.
+    engine.tick(Timestamp::from_millis(600));
+    engine.on_button_pressed(Timestamp::from_millis(610), 1);
+    assert_eq!(
+        engine
+            .on_pointer_move(Timestamp::from_millis(640), LogicalPoint::new(150.0, 100.0))
+            .state,
+        BehaviorState::Holding
+    );
+    let lost = engine.on_source_lost(Timestamp::from_millis(650));
+    assert_eq!(lost.state, BehaviorState::Hidden);
+    assert_eq!(lost.position, None);
+
+    // Reconnecting starts cleanly in Idle, never stuck in Holding.
+    let reconnected =
+        engine.on_pointer_move(Timestamp::from_millis(700), LogicalPoint::new(20.0, 20.0));
+    assert_eq!(reconnected.state, BehaviorState::Idle);
+    assert_eq!(
+        engine
+            .on_button_released(Timestamp::from_millis(710), 1)
+            .state,
+        BehaviorState::Idle
+    );
+}
+
+#[test]
+fn scroll_shake_capabilities_and_reduced_motion_behave_independently() {
+    let config = BehaviorConfig {
+        roll_duration: Duration::from_millis(480),
+        dizzy_duration: Duration::from_millis(640),
+        shake_window: Duration::from_millis(500),
+        shake_min_leg: 24.0,
+        shake_reversals: 4,
+        shake_cooldown: Duration::from_millis(1_500),
+        ..BehaviorConfig::default()
+    };
+    let mut engine = BehaviorEngine::new(config).expect("valid config");
+    engine.on_pointer_move(Timestamp::from_millis(0), LogicalPoint::new(100.0, 100.0));
+
+    // Scroll burst produces one Rolling reaction without restarting mid-clip.
+    let roll = engine.on_scroll(Timestamp::from_millis(100), 0.0, -1.0);
+    assert_eq!(roll.state, BehaviorState::Rolling);
+    assert_eq!(roll.next_update_at, Some(Timestamp::from_millis(580)));
+    let burst = engine.on_scroll(Timestamp::from_millis(200), 0.0, -1.0);
+    assert_eq!(burst.state, BehaviorState::Rolling);
+    assert_eq!(burst.next_update_at, Some(Timestamp::from_millis(580)));
+    assert_eq!(
+        engine.tick(Timestamp::from_millis(580)).state,
+        BehaviorState::Idle
+    );
+
+    // Disabling scroll ignores scroll without breaking buttons or shake.
+    engine.on_capabilities_changed(
+        Timestamp::from_millis(600),
+        Capabilities {
+            buttons: true,
+            scroll: false,
+        },
+    );
+    assert_eq!(
+        engine
+            .on_scroll(Timestamp::from_millis(620), 0.0, 1.0)
+            .state,
+        BehaviorState::Idle
+    );
+    engine.on_button_pressed(Timestamp::from_millis(640), 1);
+    assert_eq!(
+        engine
+            .on_button_released(Timestamp::from_millis(660), 1)
+            .state,
+        BehaviorState::Swatting
+    );
+    engine.tick(Timestamp::from_millis(1_000));
+
+    // Disabling buttons still allows shake -> Dizzy (derived from position history).
+    engine.on_capabilities_changed(
+        Timestamp::from_millis(1_010),
+        Capabilities {
+            buttons: false,
+            scroll: false,
+        },
+    );
+    let shake_moves = [
+        (1_050, 140.0),
+        (1_100, 100.0),
+        (1_150, 140.0),
+        (1_200, 100.0),
+        (1_250, 140.0),
+    ];
+    let mut last = engine.snapshot();
+    for (ms, x) in shake_moves {
+        last = engine.on_pointer_move(Timestamp::from_millis(ms), LogicalPoint::new(x, 100.0));
+    }
+    assert_eq!(last.state, BehaviorState::Dizzy);
+    assert_eq!(last.next_update_at, Some(Timestamp::from_millis(1_890)));
+
+    // Immediate second shake during cooldown does not re-trigger Dizzy.
+    engine.tick(Timestamp::from_millis(1_900));
+    for (ms, x) in [
+        (1_950, 100.0),
+        (2_000, 140.0),
+        (2_050, 100.0),
+        (2_100, 140.0),
+        (2_150, 100.0),
+    ] {
+        last = engine.on_pointer_move(Timestamp::from_millis(ms), LogicalPoint::new(x, 100.0));
+    }
+    assert_ne!(last.state, BehaviorState::Dizzy);
+
+    // Reduced motion suppresses both Rolling and Dizzy while keeping Swatting active.
+    engine.on_capabilities_changed(Timestamp::from_millis(3_000), Capabilities::default());
+    engine.on_reduced_motion_changed(Timestamp::from_millis(3_010), true);
+    assert_eq!(
+        engine
+            .on_scroll(Timestamp::from_millis(3_020), 0.0, 1.0)
+            .state,
+        BehaviorState::Idle
+    );
+    for (ms, x) in [
+        (4_000, 140.0),
+        (4_050, 100.0),
+        (4_100, 140.0),
+        (4_150, 100.0),
+        (4_200, 140.0),
+    ] {
+        last = engine.on_pointer_move(Timestamp::from_millis(ms), LogicalPoint::new(x, 100.0));
+    }
+    assert_ne!(last.state, BehaviorState::Dizzy);
+
+    engine.on_button_pressed(Timestamp::from_millis(4_500), 1);
+    assert_eq!(
+        engine
+            .on_button_released(Timestamp::from_millis(4_520), 1)
+            .state,
+        BehaviorState::Swatting
+    );
+}
+
+#[test]
+fn interactive_reaction_replay_is_deterministic_across_runs() {
+    let config = BehaviorConfig::default();
+    let events = [
+        CoreEvent::PointerMoved {
+            at: Timestamp::from_millis(0),
+            position: LogicalPoint::new(100.0, 100.0),
+        },
+        CoreEvent::ButtonPressed {
+            at: Timestamp::from_millis(20),
+            button: 1,
+        },
+        CoreEvent::ButtonReleased {
+            at: Timestamp::from_millis(40),
+            button: 1,
+        },
+        CoreEvent::Tick {
+            at: Timestamp::from_millis(360),
+        },
+        CoreEvent::ButtonPressed {
+            at: Timestamp::from_millis(400),
+            button: 1,
+        },
+        CoreEvent::PointerMoved {
+            at: Timestamp::from_millis(450),
+            position: LogicalPoint::new(120.0, 100.0),
+        },
+        CoreEvent::ButtonReleased {
+            at: Timestamp::from_millis(500),
+            button: 1,
+        },
+        CoreEvent::Scrolled {
+            at: Timestamp::from_millis(520),
+            delta_x: 0.0,
+            delta_y: 1.0,
+        },
+        CoreEvent::Tick {
+            at: Timestamp::from_millis(1_000),
+        },
+        CoreEvent::PointerMoved {
+            at: Timestamp::from_millis(1_050),
+            position: LogicalPoint::new(160.0, 100.0),
+        },
+        CoreEvent::PointerMoved {
+            at: Timestamp::from_millis(1_100),
+            position: LogicalPoint::new(120.0, 100.0),
+        },
+        CoreEvent::PointerMoved {
+            at: Timestamp::from_millis(1_150),
+            position: LogicalPoint::new(160.0, 100.0),
+        },
+        CoreEvent::PointerMoved {
+            at: Timestamp::from_millis(1_200),
+            position: LogicalPoint::new(120.0, 100.0),
+        },
+        CoreEvent::PointerMoved {
+            at: Timestamp::from_millis(1_250),
+            position: LogicalPoint::new(160.0, 100.0),
+        },
+        CoreEvent::Tick {
+            at: Timestamp::from_millis(1_890),
+        },
+    ];
+    let first = replay(config, &events);
+    let second = replay(config, &events);
+    assert_eq!(first, second);
+    let states: Vec<_> = first.iter().map(|s| s.state).collect();
+    assert_eq!(
+        states,
+        vec![
+            BehaviorState::Idle,
+            BehaviorState::Idle,
+            BehaviorState::Swatting,
+            BehaviorState::Idle,
+            BehaviorState::Idle,
+            BehaviorState::Holding,
+            BehaviorState::Walking,
+            BehaviorState::Rolling,
+            BehaviorState::Idle,
+            BehaviorState::Walking,
+            BehaviorState::Running,
+            BehaviorState::Running,
+            BehaviorState::Running,
+            BehaviorState::Dizzy,
+            BehaviorState::Idle,
+        ]
+    );
 }

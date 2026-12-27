@@ -48,9 +48,20 @@ impl<'a> Player<'a> {
             CoreEvent::PointerMoved { position, .. } if !position.is_finite() => {
                 return self.pose();
             }
+            CoreEvent::Scrolled {
+                delta_x, delta_y, ..
+            } if !delta_x.is_finite() || !delta_y.is_finite() => {
+                return self.pose();
+            }
             CoreEvent::PointerMoved { at, .. }
             | CoreEvent::Tick { at }
-            | CoreEvent::SourceLost { at } => at,
+            | CoreEvent::SourceLost { at }
+            | CoreEvent::ButtonPressed { at, .. }
+            | CoreEvent::ButtonReleased { at, .. }
+            | CoreEvent::ButtonSourceLost { at }
+            | CoreEvent::Scrolled { at, .. }
+            | CoreEvent::CapabilitiesChanged { at, .. }
+            | CoreEvent::ReducedMotionChanged { at, .. } => at,
         };
         if at < self.now {
             return self.pose();
@@ -66,8 +77,16 @@ impl<'a> Player<'a> {
     }
 
     fn apply(&mut self, event: CoreEvent, at: Timestamp) {
-        let previous = self.behavior.snapshot().state;
-        if self.behavior.handle_event(event).state != previous {
+        let previous = self.behavior.snapshot();
+        let current = self.behavior.handle_event(event);
+        let restarted_one_shot = matches!(
+            current.state,
+            BehaviorState::Waking
+                | BehaviorState::Swatting
+                | BehaviorState::Rolling
+                | BehaviorState::Dizzy
+        ) && current.next_update_at != previous.next_update_at;
+        if current.state != previous.state || restarted_one_shot {
             self.started = at;
         }
         self.now = at;
@@ -89,6 +108,10 @@ impl<'a> Player<'a> {
             BehaviorState::Resting => "rest",
             BehaviorState::Sleeping => "sleep",
             BehaviorState::Waking => "wake",
+            BehaviorState::Swatting => "swat",
+            BehaviorState::Holding => "hold",
+            BehaviorState::Rolling => "roll",
+            BehaviorState::Dizzy => "dizzy",
         };
         let clip = self.pet.clips.get(name)?;
         let elapsed = self.now.saturating_duration_since(self.started);

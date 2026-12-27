@@ -93,6 +93,24 @@ pub enum Facing {
     Right,
 }
 
+/// Optional input capabilities reported by the active platform adapter.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Capabilities {
+    /// Whether pointer button press/release events are available.
+    pub buttons: bool,
+    /// Whether scroll/axis events are available.
+    pub scroll: bool,
+}
+
+impl Default for Capabilities {
+    fn default() -> Self {
+        Self {
+            buttons: true,
+            scroll: true,
+        }
+    }
+}
+
 /// High-level portable behavior state.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum BehaviorState {
@@ -110,6 +128,14 @@ pub enum BehaviorState {
     Sleeping,
     /// Briefly waking up on the first new movement while asleep.
     Waking,
+    /// One-shot paw swat triggered by a short button click.
+    Swatting,
+    /// Sustained cling while a button is held past the drag threshold.
+    Holding,
+    /// One-shot playful roll triggered by scrolling.
+    Rolling,
+    /// One-shot dizzy reaction triggered by rapid direction reversals.
+    Dizzy,
 }
 
 /// Thresholds and timing boundaries for [`BehaviorEngine`].
@@ -132,6 +158,26 @@ pub struct BehaviorConfig {
     pub sleep_after: Duration,
     /// Duration spent in [`BehaviorState::Waking`] after waking from sleep.
     pub wake_duration: Duration,
+    /// Available conditional input capabilities (`buttons`, `scroll`).
+    pub capabilities: Capabilities,
+    /// When enabled, suppresses [`BehaviorState::Rolling`] and [`BehaviorState::Dizzy`].
+    pub reduced_motion: bool,
+    /// Logical pointer displacement while a button is held that switches from click to [`BehaviorState::Holding`].
+    pub drag_distance: f64,
+    /// Duration of the one-shot [`BehaviorState::Swatting`] reaction.
+    pub swat_duration: Duration,
+    /// Duration of the one-shot [`BehaviorState::Rolling`] reaction.
+    pub roll_duration: Duration,
+    /// Duration of the one-shot [`BehaviorState::Dizzy`] reaction.
+    pub dizzy_duration: Duration,
+    /// Sliding time window in which rapid horizontal reversals trigger [`BehaviorState::Dizzy`].
+    pub shake_window: Duration,
+    /// Minimum horizontal travel in logical pixels for a movement leg to count toward a shake reversal.
+    pub shake_min_leg: f64,
+    /// Number of horizontal direction reversals within `shake_window` required to trigger [`BehaviorState::Dizzy`].
+    pub shake_reversals: u8,
+    /// Cooldown duration after triggering [`BehaviorState::Dizzy`] before another shake can trigger it.
+    pub shake_cooldown: Duration,
 }
 
 impl Default for BehaviorConfig {
@@ -144,6 +190,16 @@ impl Default for BehaviorConfig {
             rest_after: Duration::from_secs(3),
             sleep_after: Duration::from_secs(15),
             wake_duration: Duration::from_millis(250),
+            capabilities: Capabilities::default(),
+            reduced_motion: false,
+            drag_distance: 8.0,
+            swat_duration: Duration::from_millis(320),
+            roll_duration: Duration::from_millis(480),
+            dizzy_duration: Duration::from_millis(640),
+            shake_window: Duration::from_millis(500),
+            shake_min_leg: 24.0,
+            shake_reversals: 4,
+            shake_cooldown: Duration::from_millis(1_500),
         }
     }
 }
@@ -172,6 +228,23 @@ impl BehaviorConfig {
         if self.wake_duration.is_zero() {
             return Err(ConfigError::InvalidWakeDuration);
         }
+        if !self.drag_distance.is_finite() || self.drag_distance <= 0.0 {
+            return Err(ConfigError::InvalidDragDistance);
+        }
+        if self.swat_duration.is_zero()
+            || self.roll_duration.is_zero()
+            || self.dizzy_duration.is_zero()
+        {
+            return Err(ConfigError::InvalidReactionDuration);
+        }
+        if self.shake_window.is_zero()
+            || !self.shake_min_leg.is_finite()
+            || self.shake_min_leg <= 0.0
+            || self.shake_reversals < 2
+            || self.shake_cooldown.is_zero()
+        {
+            return Err(ConfigError::InvalidShakeConfig);
+        }
         Ok(())
     }
 }
@@ -185,6 +258,9 @@ pub enum ConfigError {
     InvalidRestAfter,
     InvalidSleepAfter,
     InvalidWakeDuration,
+    InvalidDragDistance,
+    InvalidReactionDuration,
+    InvalidShakeConfig,
 }
 
 impl fmt::Display for ConfigError {
@@ -200,6 +276,13 @@ impl fmt::Display for ConfigError {
             Self::InvalidRestAfter => "rest_after must be greater than idle_after",
             Self::InvalidSleepAfter => "sleep_after must be greater than rest_after",
             Self::InvalidWakeDuration => "wake_duration must be greater than zero",
+            Self::InvalidDragDistance => "drag_distance must be finite and greater than zero",
+            Self::InvalidReactionDuration => {
+                "swat_duration, roll_duration, and dizzy_duration must be greater than zero"
+            }
+            Self::InvalidShakeConfig => {
+                "shake thresholds must be finite, non-zero, and require at least 2 reversals"
+            }
         };
         f.write_str(message)
     }
@@ -219,6 +302,25 @@ pub enum CoreEvent {
     Tick { at: Timestamp },
     /// The pointer position source disconnected or became unavailable.
     SourceLost { at: Timestamp },
+    /// A pointer button was pressed at monotonic timestamp `at`.
+    ButtonPressed { at: Timestamp, button: u32 },
+    /// A pointer button was released at monotonic timestamp `at`.
+    ButtonReleased { at: Timestamp, button: u32 },
+    /// The optional button event source disconnected without losing pointer position.
+    ButtonSourceLost { at: Timestamp },
+    /// A scroll/axis step observed at monotonic timestamp `at`.
+    Scrolled {
+        at: Timestamp,
+        delta_x: f64,
+        delta_y: f64,
+    },
+    /// Optional capabilities changed at runtime (e.g. button or scroll source toggled).
+    CapabilitiesChanged {
+        at: Timestamp,
+        capabilities: Capabilities,
+    },
+    /// User reduced-motion preference changed at runtime.
+    ReducedMotionChanged { at: Timestamp, enabled: bool },
 }
 
 /// Deterministic output snapshot produced by [`BehaviorEngine`].
@@ -238,25 +340,100 @@ enum Locomotion {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum TimedKind {
+    Waking,
+    Swatting,
+    Rolling,
+    Dizzy,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum ActivePhase {
     Idle,
     Walking,
     Running,
     Resting,
     Sleeping,
-    Waking {
+    Holding,
+    Timed {
+        kind: TimedKind,
         until: Timestamp,
-        next_locomotion: Locomotion,
+        next_locomotion: Option<Locomotion>,
     },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
+struct PressState {
+    button: u32,
+    origin: LogicalPoint,
+    holding: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Default)]
+struct ShakeTracker {
+    leg_dir: Option<Facing>,
+    leg_distance: f64,
+    reversals: Vec<Timestamp>,
+    cooldown_until: Option<Timestamp>,
+}
+
+impl ShakeTracker {
+    fn reset_motion(&mut self) {
+        self.leg_dir = None;
+        self.leg_distance = 0.0;
+        self.reversals.clear();
+    }
+
+    fn record_dx(&mut self, at: Timestamp, dx: f64, config: &BehaviorConfig) -> bool {
+        if dx == 0.0 {
+            return false;
+        }
+        let dir = if dx > 0.0 {
+            Facing::Right
+        } else {
+            Facing::Left
+        };
+        let step = dx.abs();
+        self.reversals
+            .retain(|&t| at.saturating_duration_since(t) <= config.shake_window);
+
+        match self.leg_dir {
+            Some(prev) if prev != dir => {
+                if self.leg_distance >= config.shake_min_leg {
+                    self.reversals.push(at);
+                }
+                self.leg_dir = Some(dir);
+                self.leg_distance = step;
+            }
+            Some(_) => {
+                self.leg_distance += step;
+            }
+            None => {
+                self.leg_dir = Some(dir);
+                self.leg_distance = step;
+            }
+        }
+
+        let cooled_down = self.cooldown_until.is_none_or(|until| at >= until);
+        if cooled_down && self.reversals.len() >= usize::from(config.shake_reversals) {
+            self.reset_motion();
+            self.cooldown_until = Some(at.saturating_add(config.shake_cooldown));
+            true
+        } else {
+            false
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
 struct ActiveState {
     position: LogicalPoint,
     last_activity_at: Timestamp,
     facing: Facing,
     speed_px_per_sec: f64,
     phase: ActivePhase,
+    press: Option<PressState>,
+    shake: ShakeTracker,
 }
 
 /// Portable, deterministic core behavior engine.
@@ -300,7 +477,7 @@ impl BehaviorEngine {
 
     /// Returns the current deterministic behavior snapshot.
     pub fn snapshot(&self) -> BehaviorSnapshot {
-        let Some(active) = self.active else {
+        let Some(active) = self.active.as_ref() else {
             return BehaviorSnapshot {
                 state: BehaviorState::Hidden,
                 position: None,
@@ -328,7 +505,16 @@ impl BehaviorEngine {
                 active.last_activity_at.checked_add(self.config.sleep_after),
             ),
             ActivePhase::Sleeping => (BehaviorState::Sleeping, None),
-            ActivePhase::Waking { until, .. } => (BehaviorState::Waking, Some(until)),
+            ActivePhase::Holding => (BehaviorState::Holding, None),
+            ActivePhase::Timed { kind, until, .. } => {
+                let state = match kind {
+                    TimedKind::Waking => BehaviorState::Waking,
+                    TimedKind::Swatting => BehaviorState::Swatting,
+                    TimedKind::Rolling => BehaviorState::Rolling,
+                    TimedKind::Dizzy => BehaviorState::Dizzy,
+                };
+                (state, Some(until))
+            }
         };
 
         BehaviorSnapshot {
@@ -346,6 +532,20 @@ impl BehaviorEngine {
             CoreEvent::PointerMoved { at, position } => self.on_pointer_move(at, position),
             CoreEvent::Tick { at } => self.tick(at),
             CoreEvent::SourceLost { at } => self.on_source_lost(at),
+            CoreEvent::ButtonPressed { at, button } => self.on_button_pressed(at, button),
+            CoreEvent::ButtonReleased { at, button } => self.on_button_released(at, button),
+            CoreEvent::ButtonSourceLost { at } => self.on_button_source_lost(at),
+            CoreEvent::Scrolled {
+                at,
+                delta_x,
+                delta_y,
+            } => self.on_scroll(at, delta_x, delta_y),
+            CoreEvent::CapabilitiesChanged { at, capabilities } => {
+                self.on_capabilities_changed(at, capabilities)
+            }
+            CoreEvent::ReducedMotionChanged { at, enabled } => {
+                self.on_reduced_motion_changed(at, enabled)
+            }
         }
     }
 
@@ -361,19 +561,22 @@ impl BehaviorEngine {
 
         self.advance_time(at);
 
-        let Some(mut active) = self.active else {
+        let Some(mut active) = self.active.take() else {
             self.active = Some(ActiveState {
                 position,
                 last_activity_at: at,
                 facing: Facing::default(),
                 speed_px_per_sec: 0.0,
                 phase: ActivePhase::Idle,
+                press: None,
+                shake: ShakeTracker::default(),
             });
             return self.snapshot();
         };
 
         let distance = active.position.distance_to(position);
         if !is_movement(distance, self.config.min_movement_distance) {
+            self.active = Some(active);
             return self.snapshot();
         }
 
@@ -392,14 +595,7 @@ impl BehaviorEngine {
             speed.is_finite().then_some(speed)
         };
 
-        let current = match active.phase {
-            ActivePhase::Walking => Some(Locomotion::Walking),
-            ActivePhase::Running => Some(Locomotion::Running),
-            ActivePhase::Waking {
-                next_locomotion, ..
-            } => Some(next_locomotion),
-            ActivePhase::Idle | ActivePhase::Resting | ActivePhase::Sleeping => None,
-        };
+        let current = current_locomotion(active.phase);
         let next_locomotion = self.resolve_locomotion(current, measured_speed);
 
         if let Some(speed) = measured_speed {
@@ -408,25 +604,217 @@ impl BehaviorEngine {
 
         active.position = position;
         active.last_activity_at = at;
-        active.phase = match active.phase {
-            ActivePhase::Sleeping => ActivePhase::Waking {
-                until: at.saturating_add(self.config.wake_duration),
-                next_locomotion,
-            },
-            ActivePhase::Waking { until, .. } => ActivePhase::Waking {
-                until,
-                next_locomotion,
-            },
-            ActivePhase::Idle
-            | ActivePhase::Walking
-            | ActivePhase::Running
-            | ActivePhase::Resting => match next_locomotion {
-                Locomotion::Walking => ActivePhase::Walking,
-                Locomotion::Running => ActivePhase::Running,
-            },
+
+        // Holding takes precedence over one-shot reactions and locomotion.
+        if let Some(press) = active.press.as_mut() {
+            if !press.holding && press.origin.distance_to(position) >= self.config.drag_distance {
+                press.holding = true;
+                active.shake.reset_motion();
+                active.phase = ActivePhase::Holding;
+            }
+            if press.holding {
+                active.phase = ActivePhase::Holding;
+                self.active = Some(active);
+                return self.snapshot();
+            }
+        }
+
+        let shook = !self.config.reduced_motion
+            && !matches!(
+                active.phase,
+                ActivePhase::Timed {
+                    kind: TimedKind::Dizzy,
+                    ..
+                }
+            )
+            && active.shake.record_dx(at, dx, &self.config);
+
+        active.phase = if shook {
+            ActivePhase::Timed {
+                kind: TimedKind::Dizzy,
+                until: at.saturating_add(self.config.dizzy_duration),
+                next_locomotion: Some(next_locomotion),
+            }
+        } else {
+            match active.phase {
+                ActivePhase::Sleeping => ActivePhase::Timed {
+                    kind: TimedKind::Waking,
+                    until: at.saturating_add(self.config.wake_duration),
+                    next_locomotion: Some(next_locomotion),
+                },
+                ActivePhase::Timed { kind, until, .. } => ActivePhase::Timed {
+                    kind,
+                    until,
+                    next_locomotion: Some(next_locomotion),
+                },
+                ActivePhase::Holding => ActivePhase::Holding,
+                ActivePhase::Idle
+                | ActivePhase::Walking
+                | ActivePhase::Running
+                | ActivePhase::Resting => match next_locomotion {
+                    Locomotion::Walking => ActivePhase::Walking,
+                    Locomotion::Running => ActivePhase::Running,
+                },
+            }
         };
 
         self.active = Some(active);
+        self.snapshot()
+    }
+
+    /// Records a pointer button press when the `buttons` capability is active.
+    pub fn on_button_pressed(&mut self, at: Timestamp, button: u32) -> BehaviorSnapshot {
+        if !self.accept_timestamp(at) {
+            return self.snapshot();
+        }
+        self.advance_time(at);
+        if !self.config.capabilities.buttons {
+            return self.snapshot();
+        }
+        if let Some(active) = self.active.as_mut()
+            && active.press.is_none()
+        {
+            active.press = Some(PressState {
+                button,
+                origin: active.position,
+                holding: false,
+            });
+            active.last_activity_at = at;
+        }
+        self.snapshot()
+    }
+
+    /// Resolves a pointer button release into either ending [`BehaviorState::Holding`]
+    /// or triggering a one-shot [`BehaviorState::Swatting`] reaction.
+    pub fn on_button_released(&mut self, at: Timestamp, button: u32) -> BehaviorSnapshot {
+        if !self.accept_timestamp(at) {
+            return self.snapshot();
+        }
+        self.advance_time(at);
+        let Some(active) = self.active.as_mut() else {
+            return self.snapshot();
+        };
+        let Some(press) = active.press else {
+            return self.snapshot();
+        };
+        if press.button != button {
+            return self.snapshot();
+        }
+        active.press = None;
+
+        if press.holding {
+            let elapsed = at.saturating_duration_since(active.last_activity_at);
+            if elapsed >= self.config.idle_after || active.speed_px_per_sec == 0.0 {
+                active.phase = ActivePhase::Idle;
+                active.speed_px_per_sec = 0.0;
+            } else if active.speed_px_per_sec >= self.config.run_enter_speed {
+                active.phase = ActivePhase::Running;
+            } else {
+                active.phase = ActivePhase::Walking;
+            }
+        } else if self.config.capabilities.buttons {
+            let next_locomotion = current_locomotion(active.phase);
+            active.last_activity_at = at;
+            active.phase = ActivePhase::Timed {
+                kind: TimedKind::Swatting,
+                until: at.saturating_add(self.config.swat_duration),
+                next_locomotion,
+            };
+        }
+        self.snapshot()
+    }
+
+    /// Cancels pressed/holding state when the button source disconnects while keeping tracking active.
+    pub fn on_button_source_lost(&mut self, at: Timestamp) -> BehaviorSnapshot {
+        if !self.accept_timestamp(at) {
+            return self.snapshot();
+        }
+        self.advance_time(at);
+        self.cancel_button_interaction(at);
+        self.snapshot()
+    }
+
+    /// Triggers a single [`BehaviorState::Rolling`] reaction on non-zero scroll input.
+    pub fn on_scroll(&mut self, at: Timestamp, delta_x: f64, delta_y: f64) -> BehaviorSnapshot {
+        if !self.accept_timestamp(at) {
+            return self.snapshot();
+        }
+        self.advance_time(at);
+        if !self.config.capabilities.scroll
+            || self.config.reduced_motion
+            || !delta_x.is_finite()
+            || !delta_y.is_finite()
+            || (delta_x == 0.0 && delta_y == 0.0)
+        {
+            return self.snapshot();
+        }
+        if let Some(active) = self.active.as_mut() {
+            if matches!(
+                active.phase,
+                ActivePhase::Holding
+                    | ActivePhase::Timed {
+                        kind: TimedKind::Rolling,
+                        ..
+                    }
+            ) {
+                return self.snapshot();
+            }
+            let next_locomotion = current_locomotion(active.phase);
+            active.last_activity_at = at;
+            active.phase = ActivePhase::Timed {
+                kind: TimedKind::Rolling,
+                until: at.saturating_add(self.config.roll_duration),
+                next_locomotion,
+            };
+        }
+        self.snapshot()
+    }
+
+    /// Updates active conditional capabilities; disabling `buttons` cancels any active hold.
+    pub fn on_capabilities_changed(
+        &mut self,
+        at: Timestamp,
+        capabilities: Capabilities,
+    ) -> BehaviorSnapshot {
+        if !self.accept_timestamp(at) {
+            return self.snapshot();
+        }
+        self.advance_time(at);
+        self.config.capabilities = capabilities;
+        if !capabilities.buttons {
+            self.cancel_button_interaction(at);
+        }
+        self.snapshot()
+    }
+
+    /// Updates the reduced-motion preference; enabling it immediately stops rolling or dizzy clips.
+    pub fn on_reduced_motion_changed(&mut self, at: Timestamp, enabled: bool) -> BehaviorSnapshot {
+        if !self.accept_timestamp(at) {
+            return self.snapshot();
+        }
+        self.advance_time(at);
+        self.config.reduced_motion = enabled;
+        if enabled && let Some(active) = self.active.as_mut() {
+            active.shake.reset_motion();
+            if let ActivePhase::Timed {
+                kind: TimedKind::Rolling | TimedKind::Dizzy,
+                next_locomotion,
+                ..
+            } = active.phase
+            {
+                let elapsed = at.saturating_duration_since(active.last_activity_at);
+                if elapsed >= self.config.idle_after {
+                    active.phase = ActivePhase::Idle;
+                    active.speed_px_per_sec = 0.0;
+                } else {
+                    active.phase = match next_locomotion {
+                        Some(Locomotion::Walking) => ActivePhase::Walking,
+                        Some(Locomotion::Running) => ActivePhase::Running,
+                        None => ActivePhase::Idle,
+                    };
+                }
+            }
+        }
         self.snapshot()
     }
 
@@ -452,6 +840,17 @@ impl BehaviorEngine {
         self.snapshot()
     }
 
+    fn cancel_button_interaction(&mut self, at: Timestamp) {
+        if let Some(active) = self.active.as_mut() {
+            active.press = None;
+            if active.phase == ActivePhase::Holding {
+                active.phase = ActivePhase::Idle;
+                active.speed_px_per_sec = 0.0;
+                active.last_activity_at = at;
+            }
+        }
+    }
+
     fn accept_timestamp(&mut self, at: Timestamp) -> bool {
         if let Some(last) = self.last_timestamp
             && at < last
@@ -467,24 +866,30 @@ impl BehaviorEngine {
             return;
         };
 
+        if active.phase == ActivePhase::Holding {
+            return;
+        }
+
         let elapsed = at.saturating_duration_since(active.last_activity_at);
-        if let ActivePhase::Waking {
+        if let ActivePhase::Timed {
             until,
             next_locomotion,
+            ..
         } = &mut active.phase
         {
             if at < *until {
-                // The wake pose may outlast the idle timeout. Reset speed
-                // hysteresis without cutting the wake pose short.
+                // A timed pose may outlast idle_after. Reset speed hysteresis
+                // without cutting the active clip short.
                 if elapsed >= self.config.idle_after {
-                    *next_locomotion = Locomotion::Walking;
+                    *next_locomotion = None;
                     active.speed_px_per_sec = 0.0;
                 }
                 return;
             }
-            active.phase = match next_locomotion {
-                Locomotion::Walking => ActivePhase::Walking,
-                Locomotion::Running => ActivePhase::Running,
+            active.phase = match *next_locomotion {
+                Some(Locomotion::Walking) => ActivePhase::Walking,
+                Some(Locomotion::Running) => ActivePhase::Running,
+                None => ActivePhase::Idle,
             };
         }
 
@@ -524,6 +929,19 @@ impl BehaviorEngine {
                     Locomotion::Walking
                 }
             }
+        }
+    }
+}
+
+fn current_locomotion(phase: ActivePhase) -> Option<Locomotion> {
+    match phase {
+        ActivePhase::Walking => Some(Locomotion::Walking),
+        ActivePhase::Running => Some(Locomotion::Running),
+        ActivePhase::Timed {
+            next_locomotion, ..
+        } => next_locomotion,
+        ActivePhase::Idle | ActivePhase::Resting | ActivePhase::Sleeping | ActivePhase::Holding => {
+            None
         }
     }
 }
@@ -604,6 +1022,41 @@ mod tests {
                     ..default
                 },
                 ConfigError::InvalidWakeDuration,
+            ),
+            (
+                BehaviorConfig {
+                    drag_distance: 0.0,
+                    ..default
+                },
+                ConfigError::InvalidDragDistance,
+            ),
+            (
+                BehaviorConfig {
+                    swat_duration: Duration::ZERO,
+                    ..default
+                },
+                ConfigError::InvalidReactionDuration,
+            ),
+            (
+                BehaviorConfig {
+                    roll_duration: Duration::ZERO,
+                    ..default
+                },
+                ConfigError::InvalidReactionDuration,
+            ),
+            (
+                BehaviorConfig {
+                    dizzy_duration: Duration::ZERO,
+                    ..default
+                },
+                ConfigError::InvalidReactionDuration,
+            ),
+            (
+                BehaviorConfig {
+                    shake_reversals: 1,
+                    ..default
+                },
+                ConfigError::InvalidShakeConfig,
             ),
         ];
 

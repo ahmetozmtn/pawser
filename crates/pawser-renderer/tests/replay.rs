@@ -132,3 +132,86 @@ fn layer_pixels_match_the_offscreen_pose_without_double_translation() {
     sprites.draw_sprite(&mut layer, "missing.png");
     assert!(layer.data().iter().all(|v| *v == 0));
 }
+
+#[test]
+fn m2_reactions_render_repeatably_and_clear_on_source_loss() {
+    let cases = [
+        (moved(0, 100.), Idle, "idle-0-right.png"),
+        (
+            CoreEvent::ButtonPressed {
+                at: Timestamp::from_millis(20),
+                button: 1,
+            },
+            Idle,
+            "idle-0-right.png",
+        ),
+        (
+            CoreEvent::ButtonReleased {
+                at: Timestamp::from_millis(40),
+                button: 1,
+            },
+            Swatting,
+            "swat-0-right.png",
+        ),
+        (tick(120), Swatting, "swat-1-right.png"),
+        (tick(360), Idle, "idle-0-right.png"),
+        (
+            CoreEvent::ButtonPressed {
+                at: Timestamp::from_millis(400),
+                button: 1,
+            },
+            Idle,
+            "idle-0-right.png",
+        ),
+        (moved(440, 120.), Holding, "hold-0-right.png"),
+        (tick(580), Holding, "hold-1-right.png"),
+        (
+            CoreEvent::ButtonSourceLost {
+                at: Timestamp::from_millis(600),
+            },
+            Idle,
+            "idle-0-right.png",
+        ),
+        (
+            CoreEvent::Scrolled {
+                at: Timestamp::from_millis(620),
+                delta_x: 0.0,
+                delta_y: -1.0,
+            },
+            Rolling,
+            "roll-0-right.png",
+        ),
+        (tick(700), Rolling, "roll-1-right.png"),
+        (tick(1_100), Idle, "idle-0-right.png"),
+        (moved(1_150, 160.), Walking, "walk-0-right.png"),
+        (moved(1_200, 120.), Running, "run-0-left.png"),
+        (moved(1_250, 160.), Running, "run-0-right.png"),
+        (moved(1_300, 120.), Running, "run-1-left.png"),
+        (moved(1_350, 160.), Dizzy, "dizzy-0-right.png"),
+        (tick(1_430), Dizzy, "dizzy-1-right.png"),
+        (tick(1_990), Idle, "idle-0-right.png"),
+    ];
+    let (pet, sprites) = &*MOCHI;
+    for size in [32, 48, 64] {
+        let mut a = Player::new(pet, Default::default());
+        let mut b = Player::new(pet, Default::default());
+        let mut layer = Pixmap::new(240, 120).unwrap();
+        for (event, state, file) in cases {
+            let pose = a.handle(event).unwrap();
+            let other = b.handle(event);
+            assert_eq!(Some(pose), other);
+            assert_eq!((pose.state, pose.file), (state, file));
+            let mut clean = Pixmap::new(240, 120).unwrap();
+            sprites.draw(&mut layer, Some(pose), size);
+            sprites.draw(&mut clean, other, size);
+            assert!(layer.data() == clean.data());
+            assert!(layer.pixels().iter().any(|p| p.alpha() > 0));
+        }
+        let lost = a.handle(CoreEvent::SourceLost {
+            at: Timestamp::from_secs(3),
+        });
+        assert!(lost.is_none());
+        sprites.draw(&mut layer, lost, size);
+        assert!(layer.data().iter().all(|v| *v == 0));
+    }
+}

@@ -208,6 +208,152 @@
           "right": "wake-2-right.png"
         }
       ]
+    },
+    "swat": {
+      "loop": false,
+      "anchor": [
+        64,
+        118
+      ],
+      "frames": [
+        {
+          "duration_ms": 80,
+          "left": "swat-0-left.png",
+          "right": "swat-0-right.png"
+        },
+        {
+          "duration_ms": 80,
+          "left": "swat-1-left.png",
+          "right": "swat-1-right.png"
+        },
+        {
+          "duration_ms": 80,
+          "left": "swat-2-left.png",
+          "right": "swat-2-right.png"
+        },
+        {
+          "duration_ms": 80,
+          "left": "swat-3-left.png",
+          "right": "swat-3-right.png"
+        }
+      ]
+    },
+    "hold": {
+      "loop": true,
+      "anchor": [
+        64,
+        118
+      ],
+      "frames": [
+        {
+          "duration_ms": 140,
+          "left": "hold-0-left.png",
+          "right": "hold-0-right.png"
+        },
+        {
+          "duration_ms": 140,
+          "left": "hold-1-left.png",
+          "right": "hold-1-right.png"
+        },
+        {
+          "duration_ms": 140,
+          "left": "hold-2-left.png",
+          "right": "hold-2-right.png"
+        },
+        {
+          "duration_ms": 140,
+          "left": "hold-3-left.png",
+          "right": "hold-3-right.png"
+        }
+      ]
+    },
+    "roll": {
+      "loop": false,
+      "anchor": [
+        64,
+        118
+      ],
+      "frames": [
+        {
+          "duration_ms": 80,
+          "left": "roll-0-left.png",
+          "right": "roll-0-right.png"
+        },
+        {
+          "duration_ms": 80,
+          "left": "roll-1-left.png",
+          "right": "roll-1-right.png"
+        },
+        {
+          "duration_ms": 80,
+          "left": "roll-2-left.png",
+          "right": "roll-2-right.png"
+        },
+        {
+          "duration_ms": 80,
+          "left": "roll-3-left.png",
+          "right": "roll-3-right.png"
+        },
+        {
+          "duration_ms": 80,
+          "left": "roll-4-left.png",
+          "right": "roll-4-right.png"
+        },
+        {
+          "duration_ms": 80,
+          "left": "roll-5-left.png",
+          "right": "roll-5-right.png"
+        }
+      ]
+    },
+    "dizzy": {
+      "loop": false,
+      "anchor": [
+        64,
+        118
+      ],
+      "frames": [
+        {
+          "duration_ms": 80,
+          "left": "dizzy-0-left.png",
+          "right": "dizzy-0-right.png"
+        },
+        {
+          "duration_ms": 80,
+          "left": "dizzy-1-left.png",
+          "right": "dizzy-1-right.png"
+        },
+        {
+          "duration_ms": 80,
+          "left": "dizzy-2-left.png",
+          "right": "dizzy-2-right.png"
+        },
+        {
+          "duration_ms": 80,
+          "left": "dizzy-3-left.png",
+          "right": "dizzy-3-right.png"
+        },
+        {
+          "duration_ms": 80,
+          "left": "dizzy-4-left.png",
+          "right": "dizzy-4-right.png"
+        },
+        {
+          "duration_ms": 80,
+          "left": "dizzy-5-left.png",
+          "right": "dizzy-5-right.png"
+        },
+        {
+          "duration_ms": 80,
+          "left": "dizzy-6-left.png",
+          "right": "dizzy-6-right.png"
+        },
+        {
+          "duration_ms": 80,
+          "left": "dizzy-7-left.png",
+          "right": "dizzy-7-right.png"
+        }
+      ]
     }
   }
 }

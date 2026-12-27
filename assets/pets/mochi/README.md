@@ -14,6 +14,10 @@ Her kare 128 × 128 piksel, 8 bit RGBA PNG'dir. Sol üst köşe başlangıçtır
 | rest | Yarı kapalı gözlerle dinlenme | 1900 ms | Evet |
 | sleep | Kıvrılmış kuyruk ve nefes | 2600 ms | Evet |
 | wake | Kulakları kaldırma ve doğrulma | 250 ms | Hayır |
+| swat | Kısa basışta pembe patili vuruş | 320 ms | Hayır |
+| hold | Sürüklemede iki ön patiyle tutunma | 560 ms | Evet |
+| roll | Kaydırmada 360° yuvarlanma | 480 ms | Hayır |
+| dizzy | Hızlı yön değişiminde şaşırma | 640 ms | Hayır |
 
 ## Üretim ve görsel kontrol
 
