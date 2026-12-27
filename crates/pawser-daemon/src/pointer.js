@@ -22,7 +22,7 @@ function position() {
     busy = true;
     pending = false;
     var point = workspace.cursorPos;
-    callDBus(destination, "/Pawser", "org.pawser.Input", "Position",
+    callDBus(destination, "@INPUT_PATH@", "org.pawser.Input", "Position",
              Math.round(point.x), Math.round(point.y), function (ok) {
         busy = false;
         if (!ok) stop();
@@ -33,7 +33,7 @@ function position() {
 heartbeat.timeout.connect(function () {
     if (checking) return;
     checking = true;
-    callDBus(destination, "/Pawser", "org.pawser.Input", "Alive", function (ok) {
+    callDBus(destination, "@INPUT_PATH@", "org.pawser.Input", "Alive", function (ok) {
         checking = false;
         if (!ok) stop();
     });

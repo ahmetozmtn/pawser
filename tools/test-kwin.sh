@@ -6,10 +6,13 @@ cargo build --locked -p pawser-daemon
 sandbox=$(mktemp -d)
 cleanup_sandbox() {
     # Qt can start a document portal that unmounts after the private bus exits.
-    for i in {1..50}; do
+    for i in {1..100}; do
         if ! mountpoint -q "$sandbox/doc"; then break; fi
         sleep 0.1
     done
+    if mountpoint -q "$sandbox/doc"; then
+        fusermount3 -u "$sandbox/doc" 2>/dev/null || true
+    fi
     rm -rf --one-file-system -- "$sandbox"
 }
 trap cleanup_sandbox EXIT
@@ -28,8 +31,10 @@ if [[ "$MULTI" == 1 ]]; then compositor+=(--output-count 2); fi
 "${compositor[@]}" --no-lockscreen --virtual --width 800 --height 600 >"$HOME/kwin.log" 2>&1 &
 kwin=$!
 child=
+locker=
 cleanup() {
     if [[ -n "$child" ]]; then kill "$child" 2>/dev/null || true; fi
+    if [[ -n "$locker" ]]; then kill "$locker" 2>/dev/null || true; fi
     kill "$kwin" 2>/dev/null || true
     wait || true
 }
@@ -52,6 +57,27 @@ export DISPLAY=:88
 if WAYLAND_DISPLAY=missing "$daemon" 2>"$HOME/missing"; then exit 1; fi
 grep -q '^Could not connect to KWin' "$HOME/missing"
 [[ $(scripting isScriptLoaded) == "b false" ]]
+
+# The virtual compositor has no real screen locker. Unknown state must fail closed.
+if "$daemon" 2>"$HOME/no-lock"; then exit 1; fi
+grep -q '^Cannot verify the screen lock' "$HOME/no-lock"
+[[ $(scripting isScriptLoaded) == "b false" ]]
+python3 tools/lock-fixture.py &
+locker=$!
+gdbus wait --session --timeout 5 org.freedesktop.ScreenSaver
+
+screen_lock() {
+    busctl --user call org.freedesktop.ScreenSaver /ScreenSaver org.pawser.Test SetLocked b "$1"
+}
+
+expect_status() {
+    for i in {1..50}; do
+        if [[ $("$daemon" status) == "$1" ]]; then return; fi
+        sleep 0.1
+    done
+    tail -20 "$HOME/status" >&2
+    exit 1
+}
 
 start_source() {
     : >"$HOME/status"
@@ -111,6 +137,42 @@ awk '
     }
     END { exit (bad || frames < 2) }
 ' "$HOME/status"
+expect_status 'Pawser is running.'
+[[ $(LANG=tr_TR.UTF-8 "$daemon" status) == 'Pawser çalışıyor.' ]]
+"$daemon" pause
+"$daemon" pause
+expect_status 'Pawser is paused.'
+[[ $(scripting isScriptLoaded) == "b false" ]]
+grep -q 'zwlr_layer_surface_v1@.*\.destroy' "$HOME/status"
+screen_lock true
+expect_status 'The screen is locked. Pawser will stay paused after unlock.'
+screen_lock false
+expect_status 'Pawser is paused.'
+[[ $(scripting isScriptLoaded) == "b false" ]]
+"$daemon" resume
+expect_status 'Pawser is running.'
+screen_lock true
+expect_status 'Tracking is suspended while the screen is locked.'
+[[ $(scripting isScriptLoaded) == "b false" ]]
+"$daemon" resume
+[[ $(scripting isScriptLoaded) == "b false" ]]
+screen_lock false
+expect_status 'Pawser is running.'
+"$daemon" quit
+wait "$child"
+child=
+if "$daemon" status 2>"$HOME/offline"; then exit 1; fi
+grep -q '^Pawser is not running' "$HOME/offline"
+[[ $(scripting isScriptLoaded) == "b false" ]]
+
+screen_lock true
+"$daemon" 2>"$HOME/status" &
+child=$!
+gdbus wait --session --timeout 5 org.pawser.Daemon
+expect_status 'Tracking is suspended while the screen is locked.'
+[[ $(scripting isScriptLoaded) == "b false" ]]
+screen_lock false
+expect_status 'Pawser is running.'
 kill -TERM "$child"
 wait "$child"
 child=
@@ -125,5 +187,13 @@ done
 if kill -0 "$child" 2>/dev/null || wait "$child"; then exit 1; fi
 child=
 grep -q '^The KWin pointer source is unavailable' "$HOME/status"
+start_source
+kill "$locker"
+wait "$locker" || true
+locker=
+if wait "$child"; then exit 1; fi
+child=
+[[ $(scripting isScriptLoaded) == "b false" ]]
+grep -q '^Cannot verify the screen lock' "$HOME/status"
 echo 'KWin OK'
 TEST

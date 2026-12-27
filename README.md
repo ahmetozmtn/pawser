@@ -4,11 +4,34 @@ Pawser, masaüstünde fare işaretçisinin yanında dolaşan küçük bir hayvan
 
 ![Mochi yürürken, pati atarken ve uyurken. Alt sırada Luna, Biscuit ve Mallow.](docs/concepts/pawser-pets-v1.png)
 
-**Proje aşaması** — Taşınabilir davranış çekirdeği (`pawser-core`), Türkçe ve İngilizce mesajlar ile React dil seçicisi bağımsız olarak çalışıyor. Mochi'nin altı klibi sentetik işaretçi hareketleriyle yerel olarak oynatılabiliyor. KDE Wayland'da Mochi, KWin'den aldığı konumu izleyerek uygulamaların üstünde görünebiliyor. Farklı ölçeklerde iki sanal çıkış arasında takip sınandı. Ayarlar penceresi henüz hazır değil.
+**Proje aşaması** — M1 (KDE Wayland üzerinde çalışan Mochi) tamamlandı. Taşınabilir davranış çekirdeği (`pawser-core`), Türkçe ve İngilizce mesajlar ile React dil seçicisi bağımsız olarak çalışıyor. Mochi'nin altı klibi sentetik işaretçi hareketleriyle yerel olarak oynatılabiliyor. KDE Wayland'da Mochi, KWin'den aldığı konumu izleyerek farklı ölçekli çıkışlarda uygulamaların üstünde görünebiliyor; komut satırından durum, duraklatma, devam ve çıkış ile ekran kilidi davranışı izole KWin oturumlarında doğrulandı. X11, GNOME ve ayarlar penceresi henüz hazır değil.
 
 ## KDE Wayland'da Mochi'yi çalıştırma
 
-Linux'ta çalışma alanının tamamını derlemek için Rust, pkg-config ve libdbus-1 geliştirme dosyaları gerekir. [İzole test](tools/test-kwin.sh) ayrıca Bash, KWin 6, dbus-run-session, busctl, mountpoint ve awk kullanır. Aşağıdaki komutlar geçici bir kullanıcı veri dizini, ayrı bir D-Bus oturumu ve sanal KWin açar. İkinci komut Plasma'nın başlatıcı sürecini, üçüncü komut iki sanal çıkışta ölçek ve ekran değişimlerini sınar. Üçüncü komut için kscreen-doctor gerekir.
+Linux'ta çalışma alanını derlemek için Rust, pkg-config ve libdbus-1 geliştirme dosyaları gerekir. KDE Plasma Wayland oturumunda proje kökünden başlat.
+
+```sh
+cargo run --locked --release -p pawser-daemon
+```
+
+Pawser bu terminalde çalışır. KWin'e yüklenen geçici betik işaretçi konumunu yerel sürece iletir. Koordinatlar uygulama günlüğüne yazılmaz. Mochi işaretçinin bulunduğu ekranda 64 × 64 mantıksal piksellik saydam bir alanda görünür. Solda yer kalmazsa sağa geçer. Ekran belirlenemezse uygun konum gelene kadar gizlenir.
+
+### İkinci terminalden denetleme
+
+Proje kökünde istediğin komutu çalıştır. Aşağıdaki örnekler varsayılan Cargo çıktı dizinini kullanır.
+
+| Komut | Etki |
+|---|---|
+| `target/release/pawser-daemon status` | Konum paylaşmadan takip, bekleme, duraklatma veya kilit durumunu bildirir. |
+| `target/release/pawser-daemon pause` | Mochi'yi gizler ve KWin konum betiğini kaldırır. |
+| `target/release/pawser-daemon resume` | Elle duraklatmayı kaldırır. Ekran kilitliyse açılmasını bekler. |
+| `target/release/pawser-daemon quit` | Yüzeyi ve betiği kaldırıp süreci kapatır. İlk terminalde `Ctrl+C` de kullanılabilir. |
+
+Ekran kilitlenince takip durur. Kilit açılınca elle duraklatma korunur. Takip yeniden etkinleştiğinde Mochi yeni konumu bekler. Duraklatma tercihi süreç kapatılana kadar geçerlidir. Kilit durumu doğrulanamazsa, Layer Shell açılamazsa veya KWin bağlantısı kaybolursa süreç çıkar. Bağlantı düzelince yeniden başlat. X11 ve GNOME bağlantıları henüz hazır değil.
+
+### İzole KWin testleri
+
+[Deneme betiği](tools/test-kwin.sh) geçici bir kullanıcı dizini, ayrı bir D-Bus oturumu ve sanal KWin kullanır. Kilit ve kilit açma olaylarını [test servisi](tools/lock-fixture.py) üretir. Bash, KWin 6, dbus-run-session, busctl, gdbus, mountpoint, awk, Python 3, dbus-python ve PyGObject gerekir. İkinci komut Plasma başlatıcısını, üçüncü komut kscreen-doctor ile iki sanal çıkışı sınar.
 
 ```sh
 bash tools/test-kwin.sh
@@ -16,13 +39,7 @@ WRAPPED=1 bash tools/test-kwin.sh
 MULTI=1 bash tools/test-kwin.sh
 ```
 
-Kendi **KDE Plasma Wayland** oturumunda Mochi'yi denemek istersen aşağıdaki komut KWin'e geçici bir betik yükler. Bu geliştirme sürümünü kaynak dizininden çalıştır. Betik işaretçi konumunu yerel sürece iletir. Koordinatlar günlüğe yazılmaz. Mochi işaretçinin bulunduğu ekranda 64 × 64 mantıksal piksellik saydam bir alanda görünür. Solda yer kalmazsa sağa geçer. Üst ve alt kenarlarda ekran içinde kalır. İşaretçinin ekranı belirlenemezse uygun konum gelene kadar gizlenir. Kilit ekranında otomatik duraklatma eklenene kadar denemeyi ekranı kilitlemeden önce `Ctrl+C` ile bitir.
-
-```sh
-cargo run --locked -p pawser-daemon
-```
-
-Normal kapanışta yüzey ve betik kaldırılır. Layer Shell açılamazsa çizim başlamaz. Bağlantı kaybolursa süreç eski konumu temizleyip çıkar. KWin hazır olunca komutu yeniden çalıştır. X11, GNOME ve doğrulanamayan oturumlarda süreç nedeni bildirip takip başlatmadan çıkar.
+[Kaynak kullanımı ve gecikme ölçümleri](docs/PERFORMANCE.md) için ayrı bir sanal oturum kullanılır.
 
 ## Mochi'nin hareketlerini izleme
 
@@ -96,6 +113,7 @@ Linux kapsamı KDE Plasma ve GNOME'un X11 ve Wayland oturumlarıyla sınırlı. 
 | Girdi, davranış motoru ve çizim nasıl bağlanacak? | [Mimari](docs/ARCHITECTURE.md) |
 | Karakterler nasıl görünecek ve hareket edecek? | [Karakter tasarım rehberi](docs/DESIGN.md) |
 | Bir özelliği veya oturumu nasıl doğrularız? | [Test ve yayın planı](docs/TESTING.md) |
+| Kaynak kullanımı ve gecikme ölçümleri neler? | [Performans ölçümleri](docs/PERFORMANCE.md) |
 | Commit, push, PR ve issue kuralları neler? | [Katkı rehberi](CONTRIBUTING.md) |
 | Projede çalışan ajanlar hangi kuralları izleyecek? | [Çalışma yönergeleri](AGENTS.md) |
 | KWin deneyinde ne gözlendi? | [İlk fizibilite araştırması](docs/fizibilite.md) |

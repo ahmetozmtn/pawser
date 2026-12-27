@@ -111,6 +111,15 @@ mod tests {
                 "daemon-connected",
                 "daemon-overlay",
                 "daemon-lost",
+                "control-help",
+                "control-running",
+                "control-waiting",
+                "control-locked",
+                "control-locked-paused",
+                "control-quitting",
+                "control-offline",
+                "control-error",
+                "lock-unavailable",
             ] {
                 assert_ne!(localizer.message(key, None), key);
             }

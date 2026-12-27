@@ -4,10 +4,10 @@
 
 | Alan | Durum |
 |---|---|
-| Aktif aşama | M1 — KDE Wayland üzerinde çalışan Mochi |
+| Aktif aşama | M2 — Yerel X11 ve etkileşimler (M1 tamamlandı) |
 | Mevcut görev | Aktif görev yok. |
-| Son tamamlanan | PW-006 — Çıkış başına ölçek ve yerleşim. |
-| Sonraki görev | PW-007 — Komut satırı denetimi, kilit davranışı ve ilk kaynak ölçümleri. Başlamak için kullanıcı onayı bekleniyor. |
+| Son tamamlanan | PW-007 — Komut satırı denetimi, ekran kilidi davranışı ve ilk kaynak ölçümleri. |
+| Sonraki görev | PW-008 — Ortak X11 adaptörü (yerel KDE X11 ve GNOME X11). Başlamak için kullanıcı onayı bekleniyor. |
 | Engeller | Bilinen engel yok. |
 | Son güncelleme | 2026-12-27 |
 
@@ -30,7 +30,7 @@ Hedef, fiziksel çift ekranda takip, uyku ve güvenli duraklatma. Temel takip i�
 | PW-004 | P0 | PW-001 | Oturum keşfi, arka plan süreci ve KWin konum bağlantısı. XWayland yanlış seçilmez, bağlantı kaybı ile hareketsizlik ayrılır. | PR-01, PR-08 · T03, T08 | Bitti |
 | PW-005 | P0 | PW-003, PW-004 | KDE Wayland yüzeyi. Mochi yerel uygulamalar üzerinde görünür, odak ve fare olayları alttaki uygulamada kalır. | PR-02 · T04 | Bitti |
 | PW-006 | P0 | PW-005 | Çıkış başına ölçek ve yerleşim. Monitör geçişi, ekran çıkarma ve kenarda yön değiştirme iz bırakmaz. | PR-04 · T05 | Bitti |
-| PW-007 | P0 | PW-005 | Komut satırından durum, duraklatma, devam ve çıkış. Kilit açılması kullanıcı kararını korur. İlk CPU ve bellek ölçümleri kaydedilir. | PR-05, PR-08 · T06, T08, T10 | Bekliyor |
+| PW-007 | P0 | PW-005 | Komut satırından durum, duraklatma, devam ve çıkış. Kilit açılması kullanıcı kararını korur. İlk CPU ve bellek ölçümleri kaydedilir. | PR-05, PR-08 · T06, T08, T10 | Bitti |
 
 ## M2 — Yerel X11 ve etkileşimler
 
@@ -74,3 +74,4 @@ P1 işleri teslim edilmediyse ilgili işlevi yayın kapsamından ve kullanıcıy
 - **PW-004 · 2026-12-27** — [İzole KWin testi](tools/test-kwin.sh). KWin 6.8.1 sanal çıkışında doğrudan ve başlatıcıyla bağlantı, geçersiz soket, ikinci süreç, hareketsizlik, betik kaybı ve temiz kapanış denendi. T03 için X11, GNOME, destek dışı masaüstü ve çelişkili oturum ipuçları sentetik değişkenlerle sınandı. T08 için dış ağ olmadan normal kullanıcıyla ayrı bir sanal oturumda başlangıç konumu ve üç sentetik hareket doğrudan süreç adresine ulaştı. Süreç çıktısında koordinat görülmedi. 23 Rust ve 9 React testi, biçim, Clippy ve TypeScript kontrolleri geçti. Fiziksel masaüstü, kilit ekranı, gerçek X11 ve GNOME oturumları sınanmadı.
 - **PW-005 · 2026-12-27** — KWin 6.8.1, tek sanal 800 × 600 çıkış, Qt 6.12.0 Wayland uygulaması. T04 için aynı pencerede Pawser kapalı ve açıkken 100'er sentetik tıklama, her iki durumda 100 basma ve 100 bırakma üretti. Metin seçimi, dosya bırakma hedefi, kaydırma miktarı ve metin alanının klavye odağı aynı kaldı. Ekran görüntülerinde Mochi uygulama üzerinde konum değiştirdi. Tıklamalar boyunca karakter sabit tutulduğunda da sonuç değişmedi. [İzole test](tools/test-kwin.sh) doğrudan ve başlatıcı üzerinden boş giriş bölgesini, kapalı klavye etkileşimini ve kare gönderimini doğruladı. 24 Rust ve 9 React testi, biçim, Clippy ve TypeScript kontrolleri geçti. Fiziksel ekran, çoklu çıkış ve kilit sınanmadı.
 - **PW-006 · 2026-12-27** — T05 için KWin 6.8.1 üzerinde 800 × 600 çözünürlüklü iki sanal çıkış, %100 ve %150 ölçek, 120 mantıksal piksel düşey fark kullanıldı. Sentetik geçişler, köşeler, çıkışın devre dışı bırakılıp yeniden etkinleştirilmesi ve canlı ölçek değişimi sınandı. Ekran görüntülerinde tek karakter görüldü. Beş gidiş gelişte protokol kaydında yüzeyler çakışmadı. [Yerleşim testleri](crates/pawser-animation/src/placement.rs) negatif koordinatları, ekran boşluklarını ve kenarları doğruladı. 26 Rust testi, biçim, Clippy ve üç [sanal KWin denemesi](tools/test-kwin.sh) geçti. Fiziksel ekran ve kablo çıkarma sınanmadı.
+- **PW-007 · 2026-12-27** — [Denetim](crates/pawser-daemon/src/control.rs) ve [ekran kilidi](crates/pawser-daemon/src/lock.rs) modülleri ile [ilk performans ölçümleri](docs/PERFORMANCE.md). T06 için üç [izole KWin 6.8.1 denemesi](tools/test-kwin.sh) (tek çıkış, başlatıcı ve çoklu çıkış) `status`, `pause`, `resume` ve `quit` komutlarını, kilit açılışında elle duraklatmanın korunmasını, kilit servisi kaybolduğunda güvenli kapanışı ve temiz betik/yüzey kaldırımını doğruladı; ayrı sanal oturumda KWin'in kendi `org.freedesktop.ScreenSaver` kilit sinyali sınandı. T08 için dış ağ olmadan normal kullanıcıyla tüm denetim komutları doğrulandı. T10 için üç tekrarlı sanal KWin ölçümünde `pawser-daemon` boşta %0,17, hareketli %2,70 medyan CPU ve 5,78 MiB tepe PSS verdi; 60 Hz harekette KWin ek CPU maliyeti +%3,43 medyan olarak işaretlendi ve yazılım zaman damgalı gönderim gecikmesi p50 0,51 ms / p95 4,01 ms ölçüldü. 29 Rust ve 9 React testi, biçim, Clippy ve TypeScript kontrolleri geçti. Fiziksel ekran yenilemesi, uçtan uca görünür gecikme, gerçek askıdan dönüş ve fiziksel çift monitör sınanmadı.

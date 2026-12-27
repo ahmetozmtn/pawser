@@ -52,9 +52,17 @@ Oturum değişkenleri ilk ipucudur. Gerçek bağlantıyı ve gereken yetenekleri
 
 [Oturum seçimi](../crates/pawser-daemon/src/session.rs) masaüstü ve oturum ipuçlarını birlikte değerlendirir. [KWin bağlantısı](../crates/pawser-daemon/src/kwin.rs) Wayland soketinin karşı ucunu KWin'in D-Bus sahibiyle karşılaştırır. Plasma soketi üst süreçten devraldıysa Linux üzerinde başlatıcının çalıştırılabilir dosyası ve doğrudan ebeveyn ilişkisi denetlenir. Doğrulama yapılamazsa bağlantı açılmaz.
 
-Konum denemesi Rust `dbus` kitaplığını kullanır. ADR-004'teki denetim kanalı henüz uygulanmadı. Oturumda yalnızca bir süreç `org.pawser.Daemon` adını alır. [Geçici betik](../crates/pawser-daemon/src/pointer.js) doğrudan bu sürecin benzersiz D-Bus adresine eşzamansız çağrı yapar. Alıcı yalnızca doğruladığı KWin bağlantısından gelen konumları kabul eder. Çağrı yanıtı beklenirken gelen hareketler için tek bir bekleme bayrağı tutulur. Yanıt gelince en son konum okunur. Bu yöntem ara hareketleri atlayabilir. Mesafeye ve hızlı yön değişimlerine dayalı tepkiler ayrıca sınanmalıdır.
+Konum ve komut satırı denetimi aynı oturum bağlantısında ayrı D-Bus arayüzleri kullanır. Denemede iki arayüz için de Rust `dbus` kitaplığı kullanıldı. ADR-004'te önerilen zbus değerlendirmesi açık. Oturumda yalnızca bir süreç `org.pawser.Daemon` adını alır. [Geçici betik](../crates/pawser-daemon/src/pointer.js) doğrudan bu sürecin benzersiz D-Bus adresine eşzamansız çağrı yapar. Alıcı yalnızca doğruladığı KWin bağlantısından gelen konumları kabul eder. Çağrı yanıtı beklenirken gelen hareketler için tek bir bekleme bayrağı tutulur. Yanıt gelince en son konum okunur. Bu yöntem ara hareketleri atlayabilir. Mesafeye ve hızlı yön değişimlerine dayalı tepkiler ayrıca sınanmalıdır.
 
-İlk konum gelmeden bağlantı hazır sayılmaz. Betik saniyede bir konumsuz canlılık çağrısı yapar. Bu çağrı çekirdekte hareket üretmez. Dört saniye boyunca kaynaktan haber alınmazsa süreç `SourceLost` ile pozu temizler ve çıkar. Betik yeniden bağlanmak için yeni süreçle yüklenir. Otomatik yeniden bağlanma ve ekran kilidi henüz uygulanmadı.
+İlk konum gelmeden bağlantı hazır sayılmaz. Betik saniyede bir konumsuz canlılık çağrısı yapar. Bu çağrı çekirdekte hareket üretmez. Dört saniye boyunca kaynaktan haber alınmazsa süreç `SourceLost` ile pozu temizler ve çıkar. Betik yeniden bağlanmak için yeni süreçle yüklenir. Otomatik yeniden bağlanma henüz uygulanmadı.
+
+### Denetim ve ekran kilidi
+
+[Komut satırı istemcisi](../crates/pawser-daemon/src/control.rs) etkin oturumda `org.pawser.Daemon` hizmetinin `/Pawser` yoluna `org.pawser.Control` arayüzüyle ulaşır. `Status`, `Pause`, `Resume` ve `Quit` yöntemleri argüman almaz. Yanıt yalnızca durum kimliğidir. İstemci bu kimliği kendi dilinde gösterir. Durum sorgusu KWin betiğini başlatmaz.
+
+[Kilit izleyicisi](../crates/pawser-daemon/src/lock.rs) `org.freedesktop.ScreenSaver` hizmetinin sahibini belirler, `/ScreenSaver` üzerindeki `ActiveChanged` sinyaline abone olur ve `GetActive` ile başlangıç durumunu okur. Yalnızca bu sahibin sinyalleri kabul edilir. Hizmet kaybolursa, sahibi değişirse veya durum okunamazsa takip kapanır.
+
+Elle duraklatma ile kilit durumu bağımsızdır. İkisinden biri etkinleştiğinde motor konumu unutur, çizim yüzeyi kaldırılır ve KWin betiği boşaltılır. Denetim ve kilit mesajları alınmaya devam eder. İki engel de kalkınca süreç önce kilit durumunu yeniden sorgular. Her yeni konum betiği ayrı bir D-Bus nesne yolu kullanır. Böylece kuyrukta kalmış eski konumlar yeni oturuma taşınmaz.
 
 ### KDE Wayland çizim yüzeyi
 
