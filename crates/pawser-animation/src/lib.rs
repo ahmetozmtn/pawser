@@ -1,4 +1,6 @@
 //! M1 clip definitions. The caller supplies the bytes, independently of storage.
+mod placement;
+pub use placement::OutputBounds;
 mod player;
 pub use player::{Player, Pose};
 

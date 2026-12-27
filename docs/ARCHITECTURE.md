@@ -60,7 +60,15 @@ Konum denemesi Rust `dbus` kitaplığını kullanır. ADR-004'teki denetim kanal
 
 [Wayland adaptörü](../crates/pawser-daemon/src/overlay.rs) KWin için doğrulanan soketi kullanır. Layer Shell yüzeyi üst katmanda 64 × 64 mantıksal piksel kaplar. İlk tampon bağlanmadan önce boş bir giriş bölgesi atanır, klavye etkileşimi kapatılır ve KWin'in boyut onayı beklenir. Boş bölge yerine geçersiz bir bölge veya varsayılan giriş alanı kullanılmaz. Yüzey kurulamazsa ya da kapanırsa süreç çıkar.
 
-Ortak motorun seçtiği kare değiştiğinde tiny-skia görseli saydam zemine çizer. Adaptör önceden çarpılmış renkleri Wayland ARGB8888 biçimine dönüştürür. İki paylaşımlı bellek tamponu kullanılır. İkisi de meşgulse o güncelleme atlanır. Yalnızca konum değiştiğinde aynı tampon korunur ve yüzeyin kenar uzaklıkları güncellenir. Şimdilik çıkışı KWin seçer. Çıkışa özel ölçek ve ekran geçişleri [PW-006](../BACKLOGS.md) kapsamındadır.
+Ortak motorun seçtiği kare değiştiğinde tiny-skia görseli saydam zemine çizer. Adaptör önceden çarpılmış renkleri Wayland ARGB8888 biçimine dönüştürür. İki paylaşımlı bellek tamponu kullanılır. İkisi de meşgulse o güncelleme atlanır. Yalnızca konum değiştiğinde aynı tampon korunur ve yüzeyin kenar uzaklıkları güncellenir.
+
+### Çıkış seçimi ve ölçek
+
+[Ortak yerleşim hesabı](../crates/pawser-animation/src/placement.rs) işaretçiyi her çıkışın mantıksal başlangıcına göre değerlendirir. Sol ve üst sınırlar dahildir. Sağ ve alt sınırlar komşu çıkışa aittir. Solda yeterli yer kalmazsa Mochi işaretçinin sağına geçer. Tıklama noktasıyla yüzey arasında en az sekiz mantıksal piksel bırakılır. Geçerli yerleşim bulunamazsa yüzey kaldırılır.
+
+Wayland adaptörü XDG Output üzerinden mantıksal konum ve boyutu izler. İşaretçinin bulunduğu ilk uygun çıkışa tek bir Layer Shell yüzeyi bağlar. Çıkış değiştiğinde eski yüzeyi kaldırır ve yenisini aynı animasyon zaman çizelgesinde açar. Çıkış veya yüzey kapanırsa artık o yüzeye çizilmez.
+
+Kesirli ölçek ve Viewporter birlikte sunulduğunda KWin'in bildirdiği ölçek 120 birim üzerinden hesaplanır. %100 için 64 × 64, %150 için 96 × 96 piksellik tampon aynı 64 × 64 mantıksal alana çizilir. Bu protokoller birlikte yoksa çıkışın tam sayı ölçeği kullanılır.
 
 ### Olay akışı ve hata yönetimi
 

@@ -4,11 +4,19 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 cargo build --locked -p pawser-daemon
 sandbox=$(mktemp -d)
-trap 'rm -rf -- "$sandbox"' EXIT
+cleanup_sandbox() {
+    # Qt can start a document portal that unmounts after the private bus exits.
+    for i in {1..50}; do
+        if ! mountpoint -q "$sandbox/doc"; then break; fi
+        sleep 0.1
+    done
+    rm -rf --one-file-system -- "$sandbox"
+}
+trap cleanup_sandbox EXIT
 env -i PATH="$PATH" HOME="$sandbox" XDG_RUNTIME_DIR="$sandbox" \
     XDG_CONFIG_HOME="$sandbox/config" XDG_CACHE_HOME="$sandbox/cache" \
     XDG_DATA_HOME="$sandbox/data" XDG_CURRENT_DESKTOP=KDE XDG_SESSION_TYPE=wayland \
-    WAYLAND_DISPLAY=paw-test LANG=C WRAPPED="${WRAPPED:-0}" \
+    WAYLAND_DISPLAY=paw-test LANG=C MULTI="${MULTI:-0}" WRAPPED="${WRAPPED:-0}" \
     dbus-run-session -- bash -eu <<'TEST'
 daemon=target/debug/pawser-daemon
 if [[ "$WRAPPED" == 1 ]]; then
@@ -16,6 +24,7 @@ if [[ "$WRAPPED" == 1 ]]; then
 else
     compositor=(kwin_wayland --socket paw-test)
 fi
+if [[ "$MULTI" == 1 ]]; then compositor+=(--output-count 2); fi
 "${compositor[@]}" --no-lockscreen --virtual --width 800 --height 600 >"$HOME/kwin.log" 2>&1 &
 kwin=$!
 child=
@@ -58,11 +67,40 @@ start_source() {
     exit 1
 }
 
+if [[ "$MULTI" == 1 ]]; then
+    export QT_QPA_PLATFORM=wayland QT_QPA_PLATFORMTHEME=generic
+    kscreen-doctor output.Virtual-1.scale.1.5 output.Virtual-1.position.800,120
+fi
 start_source
 if "$daemon" 2>"$HOME/duplicate"; then exit 1; fi
+if [[ "$MULTI" == 1 ]]; then
+    wait_for_frame() {
+        for i in {1..60}; do
+            kill -0 "$child"
+            if [[ $(grep -c "damage_buffer(0, 0, $1, $1)" "$HOME/status" || true) -gt "$2" ]]; then return; fi
+            sleep 0.1
+        done
+        tail -20 "$HOME/status" >&2
+        exit 1
+    }
+    wait_for_frame 64 0
+    kscreen-doctor output.Virtual-0.disable output.Virtual-1.position.0,0
+    wait_for_frame 96 0
+    kscreen-doctor output.Virtual-0.enable output.Virtual-0.position.0,0 output.Virtual-1.position.800,120
+    sleep 1
+    kscreen-doctor output.Virtual-1.disable
+    count=$(grep -c 'damage_buffer(0, 0, 64, 64)' "$HOME/status")
+    wait_for_frame 64 "$count"
+    awk '
+        /zwlr_layer_surface_v1@.*\.destroy/ { active = 0 }
+        /get_layer_surface/ { if (active) bad = 1; active = 1; roles++ }
+        END { exit (bad || roles < 3) }
+    ' "$HOME/status"
+fi
 sleep 5
 # The surface must never accept keyboard or pointer input, even on its first frame.
 awk '
+    /get_layer_surface/ { keyboard = empty = configured = 0 }
     /set_keyboard_interactivity\(0\)/ { keyboard = 1 }
     /set_input_region\(wl_region@/ { empty = 1 }
     /wl_region@.*\.add\(/ || /set_input_region\(nil/ || /set_keyboard_interactivity\([12]/ { bad = 1 }
