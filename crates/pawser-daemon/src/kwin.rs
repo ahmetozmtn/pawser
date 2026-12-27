@@ -44,7 +44,7 @@ fn matches_compositor(peer: u32, owner: u32) -> bool {
 }
 
 impl Source {
-    pub fn connect() -> Result<Self> {
+    pub fn connect() -> Result<(Self, UnixStream)> {
         let bus = Connection::new_session()?;
         let dbus = bus.with_proxy("org.freedesktop.DBus", "/org/freedesktop/DBus", TIMEOUT);
         let (owner,): (String,) =
@@ -59,7 +59,8 @@ impl Source {
         if env::var_os("WAYLAND_SOCKET").is_some() || !runtime.is_absolute() {
             return Err("invalid display".into());
         }
-        let peer = rustix::net::sockopt::socket_peercred(UnixStream::connect(socket)?)?;
+        let stream = UnixStream::connect(socket)?;
+        let peer = rustix::net::sockopt::socket_peercred(&stream)?;
         if !matches_compositor(peer.pid.as_raw_pid() as u32, pid) {
             return Err("session mismatch".into());
         }
@@ -92,7 +93,7 @@ impl Source {
             TIMEOUT,
         );
         let _: () = script.method_call("org.kde.kwin.Script", "run", ())?;
-        Ok(source)
+        Ok((source, stream))
     }
 
     pub fn receive(&self, wait: Duration) -> Result<Event> {

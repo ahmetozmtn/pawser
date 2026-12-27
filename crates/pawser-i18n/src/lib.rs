@@ -109,6 +109,7 @@ mod tests {
                 "daemon-x11",
                 "daemon-kwin",
                 "daemon-connected",
+                "daemon-overlay",
                 "daemon-lost",
             ] {
                 assert_ne!(localizer.message(key, None), key);

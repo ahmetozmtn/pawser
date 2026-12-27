@@ -112,3 +112,23 @@ fn late_update_preserves_sleep_phase_and_deadline() {
     assert_eq!(late.file, "sleep-1-right.png");
     assert_eq!(late.next_update_at, Some(Timestamp::from_millis(16400)));
 }
+
+#[test]
+fn layer_pixels_match_the_offscreen_pose_without_double_translation() {
+    let (pet, sprites) = &*MOCHI;
+    let mut player = Player::new(pet, Default::default());
+    let mut layer = Pixmap::new(64, 64).unwrap();
+    let mut scene = Pixmap::new(200, 100).unwrap();
+    for event in [moved(0, 100.), moved(100, 90.), tick(15100)] {
+        let pose = player.handle(event).unwrap();
+        let origin = pose.top_left(64);
+        sprites.draw(&mut scene, Some(pose), 64);
+        sprites.draw_sprite(&mut layer, pose.file);
+        for (row, pixels) in layer.pixels().as_chunks::<64>().0.iter().enumerate() {
+            let start = (origin.y as usize + row) * 200 + origin.x as usize;
+            assert_eq!(pixels, &scene.pixels()[start..start + 64]);
+        }
+    }
+    sprites.draw_sprite(&mut layer, "missing.png");
+    assert!(layer.data().iter().all(|v| *v == 0));
+}

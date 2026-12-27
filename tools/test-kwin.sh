@@ -46,20 +46,33 @@ grep -q '^Could not connect to KWin' "$HOME/missing"
 
 start_source() {
     : >"$HOME/status"
-    "$daemon" 2>"$HOME/status" &
+    # Only this private virtual session uses protocol logging.
+    WAYLAND_DEBUG=1 "$daemon" 2>"$HOME/status" &
     child=$!
     for i in {1..80}; do
         kill -0 "$child"
         if grep -q '^Connected to the KWin pointer source' "$HOME/status"; then return; fi
         sleep 0.1
     done
-    cat "$HOME/status" >&2
+    tail -30 "$HOME/status" >&2
     exit 1
 }
 
 start_source
 if "$daemon" 2>"$HOME/duplicate"; then exit 1; fi
 sleep 5
+# The surface must never accept keyboard or pointer input, even on its first frame.
+awk '
+    /set_keyboard_interactivity\(0\)/ { keyboard = 1 }
+    /set_input_region\(wl_region@/ { empty = 1 }
+    /wl_region@.*\.add\(/ || /set_input_region\(nil/ || /set_keyboard_interactivity\([12]/ { bad = 1 }
+    /ack_configure\(/ { configured = 1 }
+    /\.attach\(wl_buffer@/ {
+        if (!keyboard || !empty || !configured) bad = 1
+        frames++
+    }
+    END { exit (bad || frames < 2) }
+' "$HOME/status"
 kill -TERM "$child"
 wait "$child"
 child=

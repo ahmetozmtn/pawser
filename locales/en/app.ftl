@@ -8,5 +8,6 @@ daemon-session = Could not verify the session or desktop. Try again in a KDE Pla
 daemon-gnome = GNOME Wayland detected. The GNOME Shell connection is not available yet.
 daemon-x11 = Native X11 detected. The X11 connection is not available yet.
 daemon-kwin = Could not connect to KWin. Check your Plasma Wayland session and whether Pawser is already running.
-daemon-connected = Connected to the KWin pointer source. Desktop drawing is off.
+daemon-connected = Connected to the KWin pointer source. The desktop overlay is ready.
 daemon-lost = The KWin pointer source is unavailable. Check the connection and restart Pawser.
+daemon-overlay = Could not display Mochi safely. Check that KWin supports Wayland Layer Shell and restart Pawser.

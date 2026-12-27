@@ -26,13 +26,22 @@ impl Sprites {
     pub fn draw(&self, layer: &mut Pixmap, pose: Option<Pose<'_>>, size: u32) {
         layer.fill(Color::TRANSPARENT);
         let Some(pose) = pose else { return };
-        let Some(image) = self.0.get(pose.file) else {
+        let origin = pose.top_left(size);
+        self.blit(layer, pose.file, size, origin.x as f32, origin.y as f32);
+    }
+
+    /// Draw just the sprite when the compositor positions the entire surface.
+    pub fn draw_sprite(&self, layer: &mut Pixmap, file: &str) {
+        layer.fill(Color::TRANSPARENT);
+        self.blit(layer, file, layer.width(), 0., 0.);
+    }
+
+    fn blit(&self, layer: &mut Pixmap, file: &str, size: u32, x: f32, y: f32) {
+        let Some(image) = self.0.get(file) else {
             return;
         };
-        let origin = pose.top_left(size);
         let scale = size as f32 / SIZE as f32;
-        let transform =
-            Transform::from_scale(scale, scale).post_translate(origin.x as f32, origin.y as f32);
+        let transform = Transform::from_scale(scale, scale).post_translate(x, y);
         let paint = PixmapPaint {
             quality: FilterQuality::Bicubic,
             ..Default::default()

@@ -1,10 +1,12 @@
 mod kwin;
+mod overlay;
 mod session;
 
 use kwin::{Event, Source};
-use pawser_animation::{Player, load_m1};
+use pawser_animation::Player;
 use pawser_core::{CoreEvent, Timestamp};
 use pawser_i18n::Localizer;
+use pawser_renderer::Sprites;
 use session::Session;
 use std::{
     fs,
@@ -25,7 +27,7 @@ fn run(locale: &Localizer) -> Result<(), &'static str> {
         Session::Unsupported => return Err("daemon-session"),
     }
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/pets/mochi");
-    let pet = load_m1(
+    let (pet, sprites) = Sprites::load(
         &fs::read(root.join("pet.json")).unwrap_or_default(),
         |name| fs::read(root.join(name)).ok(),
     )
@@ -35,7 +37,8 @@ fn run(locale: &Localizer) -> Result<(), &'static str> {
     for sig in [signal_hook::consts::SIGTERM, signal_hook::consts::SIGINT] {
         signal_hook::flag::register(sig, stop.clone()).map_err(|_| "status-unavailable")?;
     }
-    let source = Source::connect().map_err(|_| "daemon-kwin")?;
+    let (source, stream) = Source::connect().map_err(|_| "daemon-kwin")?;
+    let mut overlay = overlay::Overlay::new(stream).map_err(|_| "daemon-overlay")?;
     let start = Instant::now();
     let mut last_seen = start;
     let mut ready = false;
@@ -70,7 +73,11 @@ fn run(locale: &Localizer) -> Result<(), &'static str> {
                 return Err("daemon-lost");
             }
         };
-        next = player.handle(event).and_then(|p| p.next_update_at);
+        let pose = player.handle(event);
+        overlay
+            .present(&sprites, pose)
+            .map_err(|_| "daemon-overlay")?;
+        next = pose.and_then(|p| p.next_update_at);
     }
     Ok(())
 }

@@ -4,24 +4,24 @@ Pawser, masaüstünde fare işaretçisinin yanında dolaşan küçük bir hayvan
 
 ![Mochi yürürken, pati atarken ve uyurken. Alt sırada Luna, Biscuit ve Mallow.](docs/concepts/pawser-pets-v1.png)
 
-**Proje aşaması** — Taşınabilir davranış çekirdeği (`pawser-core`), Türkçe ve İngilizce mesajlar ile React dil seçicisi bağımsız olarak çalışıyor. Mochi'nin altı klibi sentetik işaretçi hareketleriyle yerel olarak oynatılabiliyor. KDE Wayland için arka plan süreci KWin'den konum alabiliyor. Masaüstünde çizim ve ayarlar penceresi henüz hazır değil.
+**Proje aşaması** — Taşınabilir davranış çekirdeği (`pawser-core`), Türkçe ve İngilizce mesajlar ile React dil seçicisi bağımsız olarak çalışıyor. Mochi'nin altı klibi sentetik işaretçi hareketleriyle yerel olarak oynatılabiliyor. KDE Wayland'da Mochi, KWin'den aldığı konumu izleyerek uygulamaların üstünde görünebiliyor. Tek sanal çıkışta sınandı. Çoklu ekran yerleşimi ve ayarlar penceresi henüz hazır değil.
 
-## KDE Wayland konum bağlantısını deneme
+## KDE Wayland'da Mochi'yi çalıştırma
 
-Linux'ta çalışma alanının tamamını derlemek için Rust, pkg-config ve libdbus-1 geliştirme dosyaları gerekir. [İzole test](tools/test-kwin.sh) ayrıca Bash, KWin 6, dbus-run-session ve busctl kullanır. Proje kökünde aşağıdaki komutlar geçici bir kullanıcı veri dizini, ayrı bir D-Bus oturumu ve sanal KWin açar. İkinci komut Plasma'nın başlatıcı sürecini de sınar.
+Linux'ta çalışma alanının tamamını derlemek için Rust, pkg-config ve libdbus-1 geliştirme dosyaları gerekir. [İzole test](tools/test-kwin.sh) ayrıca Bash, KWin 6, dbus-run-session, busctl ve awk kullanır. Proje kökünde aşağıdaki komutlar geçici bir kullanıcı veri dizini, ayrı bir D-Bus oturumu ve sanal KWin açar. İkinci komut Plasma'nın başlatıcı sürecini de sınar.
 
 ```sh
 bash tools/test-kwin.sh
 WRAPPED=1 bash tools/test-kwin.sh
 ```
 
-Kendi **KDE Plasma Wayland** oturumunda gerçek konum bağlantısını denemek istersen aşağıdaki komut KWin'e geçici bir betik yükler. Bu geliştirme sürümünü kaynak dizininden çalıştır. Betik işaretçi konumunu yerel sürece iletir. Koordinatlar günlüğe yazılmaz. Ekranda henüz karakter görünmez. Kilit ekranında otomatik duraklatma eklenene kadar denemeyi ekranı kilitlemeden önce `Ctrl+C` ile bitir.
+Kendi **KDE Plasma Wayland** oturumunda Mochi'yi denemek istersen aşağıdaki komut KWin'e geçici bir betik yükler. Bu geliştirme sürümünü kaynak dizininden çalıştır. Betik işaretçi konumunu yerel sürece iletir. Koordinatlar günlüğe yazılmaz. Mochi işaretçinin solunda 64 × 64 mantıksal piksellik saydam bir alanda görünür. Ekran kenarlarında kısmen kaybolabilir. Birden fazla ekranda konumu hatalı olabilir. Kilit ekranında otomatik duraklatma eklenene kadar denemeyi ekranı kilitlemeden önce `Ctrl+C` ile bitir.
 
 ```sh
 cargo run --locked -p pawser-daemon
 ```
 
-Normal kapanışta betik kaldırılır. Bağlantı kaybolursa süreç eski konumu temizleyip çıkar. KWin hazır olunca komutu yeniden çalıştır. X11, GNOME ve doğrulanamayan oturumlarda süreç nedeni bildirip takip başlatmadan çıkar.
+Normal kapanışta yüzey ve betik kaldırılır. Layer Shell açılamazsa çizim başlamaz. Bağlantı kaybolursa süreç eski konumu temizleyip çıkar. KWin hazır olunca komutu yeniden çalıştır. X11, GNOME ve doğrulanamayan oturumlarda süreç nedeni bildirip takip başlatmadan çıkar.
 
 ## Mochi'nin hareketlerini izleme
 

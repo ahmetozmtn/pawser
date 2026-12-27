@@ -8,5 +8,6 @@ daemon-session = Oturum türü veya masaüstü doğrulanamadı. KDE Plasma Wayla
 daemon-gnome = GNOME Wayland algılandı. GNOME Shell bağlantısı henüz hazır değil.
 daemon-x11 = Yerel X11 algılandı. X11 bağlantısı henüz hazır değil.
 daemon-kwin = KWin bağlantısı açılamadı. Plasma Wayland oturumunu ve başka bir Pawser sürecinin çalışıp çalışmadığını kontrol edin.
-daemon-connected = KWin konum kaynağı bağlandı. Masaüstü çizimi kapalı.
+daemon-connected = KWin konum kaynağı bağlandı. Masaüstü çizim yüzeyi hazır.
 daemon-lost = KWin konum kaynağına ulaşılamıyor. Bağlantıyı kontrol edip Pawser'ı yeniden başlatın.
+daemon-overlay = Mochi güvenli biçimde gösterilemedi. KWin'in Wayland Layer Shell desteğini kontrol edip Pawser'ı yeniden başlatın.

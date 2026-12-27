@@ -10,6 +10,9 @@ pawser-core = { path = "../pawser-core" }
 pawser-animation = { path = "../pawser-animation" }
 pawser-i18n = { path = "../pawser-i18n" }
 dbus = "0.9"
-rustix = { version = "1", features = ["net"] }
+rustix = { version = "1", features = ["net", "event"] }
 signal-hook = "0.4"
 tempfile = "3"
+pawser-renderer = { path = "../pawser-renderer" }
+smithay-client-toolkit = { version = "0.20", default-features = false }
+tiny-skia = { version = "0.12", default-features = false, features = ["std"] }

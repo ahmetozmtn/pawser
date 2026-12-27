@@ -54,7 +54,13 @@ Oturum değişkenleri ilk ipucudur. Gerçek bağlantıyı ve gereken yetenekleri
 
 Konum denemesi Rust `dbus` kitaplığını kullanır. ADR-004'teki denetim kanalı henüz uygulanmadı. Oturumda yalnızca bir süreç `org.pawser.Daemon` adını alır. [Geçici betik](../crates/pawser-daemon/src/pointer.js) doğrudan bu sürecin benzersiz D-Bus adresine eşzamansız çağrı yapar. Alıcı yalnızca doğruladığı KWin bağlantısından gelen konumları kabul eder. Çağrı yanıtı beklenirken gelen hareketler için tek bir bekleme bayrağı tutulur. Yanıt gelince en son konum okunur. Bu yöntem ara hareketleri atlayabilir. Mesafeye ve hızlı yön değişimlerine dayalı tepkiler ayrıca sınanmalıdır.
 
-İlk konum gelmeden bağlantı hazır sayılmaz. Betik saniyede bir konumsuz canlılık çağrısı yapar. Bu çağrı çekirdekte hareket üretmez. Dört saniye boyunca kaynaktan haber alınmazsa süreç `SourceLost` ile pozu temizler ve çıkar. Betik yeniden bağlanmak için yeni süreçle yüklenir. Otomatik yeniden bağlanma, ekran kilidi ve çizim bu denemeye dahil değildir.
+İlk konum gelmeden bağlantı hazır sayılmaz. Betik saniyede bir konumsuz canlılık çağrısı yapar. Bu çağrı çekirdekte hareket üretmez. Dört saniye boyunca kaynaktan haber alınmazsa süreç `SourceLost` ile pozu temizler ve çıkar. Betik yeniden bağlanmak için yeni süreçle yüklenir. Otomatik yeniden bağlanma ve ekran kilidi henüz uygulanmadı.
+
+### KDE Wayland çizim yüzeyi
+
+[Wayland adaptörü](../crates/pawser-daemon/src/overlay.rs) KWin için doğrulanan soketi kullanır. Layer Shell yüzeyi üst katmanda 64 × 64 mantıksal piksel kaplar. İlk tampon bağlanmadan önce boş bir giriş bölgesi atanır, klavye etkileşimi kapatılır ve KWin'in boyut onayı beklenir. Boş bölge yerine geçersiz bir bölge veya varsayılan giriş alanı kullanılmaz. Yüzey kurulamazsa ya da kapanırsa süreç çıkar.
+
+Ortak motorun seçtiği kare değiştiğinde tiny-skia görseli saydam zemine çizer. Adaptör önceden çarpılmış renkleri Wayland ARGB8888 biçimine dönüştürür. İki paylaşımlı bellek tamponu kullanılır. İkisi de meşgulse o güncelleme atlanır. Yalnızca konum değiştiğinde aynı tampon korunur ve yüzeyin kenar uzaklıkları güncellenir. Şimdilik çıkışı KWin seçer. Çıkışa özel ölçek ve ekran geçişleri [PW-006](../BACKLOGS.md) kapsamındadır.
 
 ### Olay akışı ve hata yönetimi
 
