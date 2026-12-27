@@ -4,7 +4,15 @@ Pawser, masaüstünde fare işaretçisinin yanında dolaşan küçük bir hayvan
 
 ![Mochi yürürken, pati atarken ve uyurken. Alt sırada Luna, Biscuit ve Mallow.](docs/concepts/pawser-pets-v1.png)
 
-**Proje aşaması** — Türkçe ve İngilizce mesajlar ile React dil seçicisi bağımsız olarak çalışıyor. Masaüstü uygulaması, ayarlar penceresi ve animasyon kareleri henüz geliştirilmedi.
+**Proje aşaması** — Taşınabilir davranış çekirdeği (`pawser-core`), Türkçe ve İngilizce mesajlar ile React dil seçicisi bağımsız olarak çalışıyor. Masaüstü uygulaması, ayarlar penceresi ve animasyon kareleri henüz geliştirilmedi.
+
+## Davranış çekirdeğini test etme
+
+`pawser-core` testleri sahte saat ve sentetik konum olayları kullanır. Grafik oturumu gerekmez. Testleri proje kökünde şu komutla çalıştır.
+
+```sh
+cargo test --locked -p pawser-core
+```
 
 ## Dil desteğini deneme
 
